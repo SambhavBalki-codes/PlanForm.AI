@@ -56,10 +56,12 @@ export const classifyStructuralElements = (parsedLayout) => {
     const span = +(pixelLength * 0.02).toFixed(2);
 
     // Honour an elementType the parser already set; otherwise derive from span.
-    const elementType =
-      wall.elementType ??
-      wall.element_type ??
-      spanToElementType(span);
+    const xs = wallSegments.flatMap((w) => [w.x1, w.x2]);
+    const ys = wallSegments.flatMap((w) => [w.y1, w.y2]);
+    const near = (v, list) => Math.min(v - Math.min(...list), Math.max(...list) - v) <= 40;
+    const isOuter = Math.abs(dy) <= Math.abs(dx) ? near((wall.y1 + wall.y2) / 2, ys) : near((wall.x1 + wall.x2) / 2, xs);
+    wall.wallType = isOuter ? "outer_wall" : "inner_wall";
+    const elementType = isOuter ? "load_bearing_wall" : "partition_wall";
 
     // ── Stable wall ID ───────────────────────────────────────────────────────
     const wallId =
