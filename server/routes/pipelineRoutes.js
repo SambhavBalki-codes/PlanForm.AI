@@ -1,4 +1,4 @@
-import express from "express";
+import express from "express"; import { requireAuth } from "../middleware/auth.js";
 import {
   analyzeFloorPlan,
   analyzeFloorPlanStream,
@@ -6,7 +6,7 @@ import {
 } from "../controllers/pipelineController.js";
 import { upload } from "../config/multer.js";
 
-const router = express.Router();
+const router = express.Router(); router.use(requireAuth);
 
 router.post("/analyze", upload.single("floorPlan"), analyzeFloorPlan);
 router.post(
