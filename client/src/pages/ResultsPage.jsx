@@ -7,6 +7,7 @@ import ExplanationPanel from "../components/ExplanationPanel";
 import TradeOff from "../components/TradeOff";
 import { BlueprintRegistry } from "../components/stellar";
 import ChatbotWidget from "../components/ChatBotWidget";
+import SaveAnalysis from "../components/SaveAnalysis";
 
 function ResultsPage() {
   const location = useLocation();
@@ -82,6 +83,7 @@ function ResultsPage() {
         </div>
 
         {/* CONTENT */}
+{!location.state?.saved && <SaveAnalysis result={result} image={image} />}
         <div className="space-y-8">
           <div className="bg-slate-800/60 border border-slate-700 rounded-2xl p-6 shadow-lg">
             <LayoutViewer

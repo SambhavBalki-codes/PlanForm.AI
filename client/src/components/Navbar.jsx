@@ -27,6 +27,7 @@ function Navbar() {
             { name: "Home", path: "/" },
             { name: "Analyze", path: "/analyze" },
             { name: "About", path: "/about" },
+{ name: "Profile", path: "/profile" },
           ].map((item, i) => (
             <NavLink key={i} to={item.path}>
               {({ isActive }) => (

@@ -1,3 +1,4 @@
+import ReactMarkdown from "react-markdown";
 import { useEffect, useState } from "react";
 import { chatWithAssistant } from "../services/api";
 
@@ -97,8 +98,8 @@ function ChatbotWidget({ aiExplanation, recommendations, parsedLayout }) {
             fixed
             bottom-24
             right-6
-            w-80
-            h-[420px]
+            w-96
+            h-[520px]
             bg-[#0E1117]
             border border-[#1E2330]
             rounded-xl
@@ -147,7 +148,7 @@ function ChatbotWidget({ aiExplanation, recommendations, parsedLayout }) {
                     px-3
                     py-2
                     rounded-lg
-                    max-w-[70%]
+                    max-w-[90%]
                     text-sm
                     ${
                       msg.sender === "user"
@@ -156,14 +157,14 @@ function ChatbotWidget({ aiExplanation, recommendations, parsedLayout }) {
                     }
                   `}
                 >
-                  {msg.text}
+                  <div className="[&_p]:mb-2 [&_ul]:list-disc [&_ul]:pl-4 [&_ul]:mb-2 [&_ol]:list-decimal [&_ol]:pl-4"><ReactMarkdown>{msg.text}</ReactMarkdown></div>
                 </div>
               </div>
             ))}
 
             {isLoading && (
               <div className="flex justify-start">
-                <div className="px-3 py-2 rounded-lg max-w-[70%] text-sm bg-gray-700 text-gray-100">
+                <div className="px-3 py-2 rounded-lg max-w-[90%] text-sm bg-gray-700 text-gray-100">
                   Thinking...
                 </div>
               </div>
