@@ -2,7 +2,7 @@ import { Routes, Route, Navigate, Outlet, useLocation } from "react-router-dom";
 import Layout from "./layout";
 import HomePage from "./pages/HomePage";
 import UploadPage from "./pages/UploadPage";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useLayoutEffect } from "react";
 const ResultsPage = lazy(() => import("./pages/ResultsPage"));
 import AboutUs from "./pages/AboutUs";
 import LoginPage from "./pages/LoginPage";
@@ -21,6 +21,17 @@ function RequireLogin() {
 }
 
 function App() {
+  const location = useLocation();
+
+  useLayoutEffect(() => {
+    window.history.scrollRestoration = "manual";
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+    });
+  }, [location.pathname]);
+
   return (
     <Routes>
       <Route element={<Layout />}>

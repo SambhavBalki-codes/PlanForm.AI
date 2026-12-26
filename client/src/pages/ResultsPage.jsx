@@ -1,5 +1,5 @@
 import DownloadReport from "../components/DownloadReport";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import LayoutViewer from "../components/LayoutViewer";
 import ModelViewer from "../components/ModelViewer";
@@ -19,20 +19,6 @@ function ResultsPage() {
   const chainRef = useRef(null);
   const [activeTab, setActiveTab] = useState(tabs[0]);
   const tabRefs = useRef([]);
-
-  useEffect(() => {
-    const previousScrollRestoration = window.history.scrollRestoration;
-    window.history.scrollRestoration = "manual";
-
-    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
-    requestAnimationFrame(() => {
-      window.scrollTo({ top: 0, left: 0, behavior: "auto" });
-    });
-
-    return () => {
-      window.history.scrollRestoration = previousScrollRestoration;
-    };
-  }, []);
 
   const result = location.state?.result;
   const image = location.state?.image;
