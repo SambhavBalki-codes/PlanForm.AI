@@ -205,6 +205,7 @@ Your task is to explain construction material recommendations for a building flo
 RULES:
 - Be practical and realistic, in simple human-readable English.
 - Do NOT invent fake engineering calculations.
+- The span values are rough wall lengths, not structural spans. Never call a material safe for a length, and do not quote percentages or ratings that are not in the data.
 - Only explain based on the provided data.
 - Mention cost, strength, and durability tradeoffs.
 - Explain why the top-ranked material is preferred over alternatives.

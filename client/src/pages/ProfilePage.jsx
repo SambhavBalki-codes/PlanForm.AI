@@ -28,7 +28,7 @@ function ProfilePage() {
       const { data } = await axios.get(`${url}/${id}`, auth());
       const { result, imageUrl } = data.analysis;
       result.parsedLayout.coordinateImagePath = "";
-      navigate("/results", { state: { result, image: imageUrl, saved: true } });
+      navigate("/results", { state: { result, image: imageUrl, saved: true, name: data.analysis.name } });
     } catch {
       setError("Could not open this plan.");
     }

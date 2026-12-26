@@ -1,3 +1,4 @@
+import DownloadReport from "../components/DownloadReport";
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import LayoutViewer from "../components/LayoutViewer";
@@ -15,6 +16,7 @@ const panelClass = "bg-slate-800/60 border border-slate-700 rounded-2xl p-6 shad
 function ResultsPage() {
   const location = useLocation();
   const navigate = useNavigate();
+  const chainRef = useRef(null);
   const [activeTab, setActiveTab] = useState(tabs[0]);
   const tabRefs = useRef([]);
 
@@ -105,7 +107,7 @@ function ResultsPage() {
     ),
     Blockchain: (
       <div className={panelClass}>
-        <BlueprintRegistry
+        <BlueprintRegistry onRegistered={(r) => (chainRef.current = r)}
           analysisResults={analysisResults}
           projectName={`Floor Plan - ${new Date().toLocaleDateString()}`}
         />
@@ -189,7 +191,8 @@ function ResultsPage() {
           </div>
         ))}
 
-        <ChatbotWidget
+        <DownloadReport result={result} image={image} analysis={analysisResults} name={location.state?.name} chain={chainRef} />
+          <ChatbotWidget
           aiExplanation={aiExplanation}
           recommendations={recommendations}
           parsedLayout={parsedLayout}

@@ -14,7 +14,7 @@ import {
 } from "../../services/stellar";
 
 const BlueprintRegistry = ({
-  analysisResults,
+  onRegistered, analysisResults,
   projectName = "Floor Plan Analysis",
 }) => {
   const [walletState, setWalletState] = useState({
@@ -86,7 +86,7 @@ const BlueprintRegistry = ({
         totalAreaSqft: Math.floor(totalAreaSqft),
       });
 
-      setTransactionResult(result);
+      setTransactionResult(result); if (result.success) onRegistered?.(result);
 
       if (result.success) {
         // Refresh user blueprints and count

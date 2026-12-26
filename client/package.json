@@ -17,6 +17,8 @@
     "@stellar/stellar-sdk": "^14.6.1",
     "axios": "^1.14.0",
     "framer-motion": "^12.38.0",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.9",
     "react": "^19.2.4",
     "react-dom": "^19.2.4",
     "react-markdown": "^10.1.0",
