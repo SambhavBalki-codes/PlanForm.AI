@@ -12,5 +12,5 @@ export const parseFloorPlanWithCV = async (filePath) => {
     headers: formData.getHeaders(),
     timeout: 120000,
   });
-  return response.data;
+  if (process.env.CV_SERVICE_URL) response.data.coordinateImagePath = ""; return response.data;
 };
