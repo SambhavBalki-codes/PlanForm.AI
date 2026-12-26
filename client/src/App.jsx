@@ -2,7 +2,8 @@ import { Routes, Route, Navigate, Outlet, useLocation } from "react-router-dom";
 import Layout from "./layout";
 import HomePage from "./pages/HomePage";
 import UploadPage from "./pages/UploadPage";
-import ResultsPage from "./pages/ResultsPage";
+import { lazy, Suspense } from "react";
+const ResultsPage = lazy(() => import("./pages/ResultsPage"));
 import AboutUs from "./pages/AboutUs";
 import LoginPage from "./pages/LoginPage";
 import TeamPage from "./pages/TeamPage";
@@ -29,7 +30,7 @@ function App() {
         <Route path="/team" element={<TeamPage />} />
         <Route element={<RequireLogin />}>
           <Route path="/analyze" element={<UploadPage />} />
-          <Route path="/results" element={<ResultsPage />} />
+          <Route path="/results" element={<Suspense fallback={<p className="pt-32 text-center text-white">Loading report</p>}><ResultsPage /></Suspense>} />
 <Route path="/profile" element={<ProfilePage />} />
         </Route>
       </Route>

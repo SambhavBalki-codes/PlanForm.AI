@@ -3,7 +3,7 @@ import { Navigate, useLocation } from "react-router-dom";
 import { GoogleLogin } from "@react-oauth/google";
 import { motion as Motion } from "framer-motion";
 import { useAuth } from "../context/AuthContext";
-import Home from "../assets/Home.png";
+import Home from "../assets/Home.webp";
 
 function LoginPage() {
   const { user, login } = useAuth();

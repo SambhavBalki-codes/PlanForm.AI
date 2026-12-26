@@ -1,7 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
-import Home from "../assets/Home.png"
+import Home from "../assets/Home.webp"
 
 function HomePage() {
   const navigate = useNavigate();
