@@ -46,17 +46,21 @@ function ResultsPage() {
 
   const { parsedLayout, recommendations, aiExplanation } = result;
 
+  const walls = parsedLayout?.wallSegments || [];
+  const xs = walls.flatMap((w) => [w.x1, w.x2]);
+  const ys = walls.flatMap((w) => [w.y1, w.y2]);
+  // Assumes 1 pixel = 0.02 m and 3 m high walls
+  const floorM2 = walls.length ? (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys)) * 0.0004 : 0;
+  const totalCost = (recommendations || []).reduce((sum, r) => {
+    const rate = r.rankedOptions?.[0]?.cost || 0;
+    if (r.element.endsWith("_wall")) return sum + r.span * 3 * rate;
+    if (r.element === "slab") return sum + floorM2 * rate;
+    return sum;
+  }, 0);
   const analysisResults = {
-    totalCost:
-      recommendations?.totalCost || recommendations?.estimatedTotalCost || 0,
-    totalArea:
-      parsedLayout?.totalArea ||
-      parsedLayout?.roomPolygons?.reduce(
-        (sum, room) => sum + (room.area || 0),
-        0,
-      ) ||
-      0,
-    materials: recommendations?.materials || recommendations,
+    totalCost: Math.round(totalCost),
+    totalArea: Math.round(floorM2 * 10.7639),
+    materials: recommendations,
   };
 
   return (

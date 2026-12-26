@@ -275,7 +275,7 @@ export const connectWallet = async () => {
     if (!allowedResult.isAllowed) {
       try {
         if (typeof freighterApi.requestAccess === "function") {
-          requestedPublicKey = await freighterApi.requestAccess();
+          requestedPublicKey = (await freighterApi.requestAccess()).address || "";
         } else {
           await freighterApi.setAllowed();
         }
@@ -401,7 +401,7 @@ export const registerBlueprintOnChain = async ({
     const pName = String(projectName || "Floor Plan").slice(0, 30);
     const pCost = BigInt(Math.max(1, Math.floor(Number(costEstimate || 1000))));
     const pHash = String(materialsHash || "default").slice(0, 32);
-    const pRooms = Math.max(1, Math.floor(Number(roomsCount || 1)));
+    const pRooms = Math.floor(Number(roomsCount || 0));
     const pArea = Math.max(1, Math.floor(Number(totalAreaSqft || 100)));
 
     // Build the operation
@@ -446,7 +446,7 @@ export const registerBlueprintOnChain = async ({
     // Sign with Freighter
     const signResult = await freighterApi.signTransaction(txXdr, {
       networkPassphrase: NETWORK_PASSPHRASE,
-      accountToSign: publicKey,
+      address: publicKey,
     });
 
     const signedTxXdr = getSignedTxXdr(signResult);
