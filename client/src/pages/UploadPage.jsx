@@ -129,7 +129,7 @@ function UploadPage() {
         },
       });
 
-      navigate("/results", { state: { result: data, image } });
+      navigate("/results", { state: { result: data, image: await new Promise((done) => { const reader = new FileReader(); reader.onload = () => done(reader.result); reader.readAsDataURL(imageFile); }) } });
     } catch (error) {
       console.error("Analyze Error:", error);
 
