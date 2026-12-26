@@ -1,9 +1,15 @@
 import axios from "axios";
 
-const PIPELINE_BASE_URL = "http://localhost:5000/api/pipeline";
+const PIPELINE_BASE_URL = `${import.meta.env.VITE_API_URL || "http://localhost:5000"}/api/pipeline`;
 
 const API = axios.create({
   baseURL: PIPELINE_BASE_URL,
+});
+
+const authHeaders = () => ({ Authorization: `Bearer ${localStorage.getItem("token")}` });
+API.interceptors.request.use((config) => {
+  Object.assign(config.headers, authHeaders());
+  return config;
 });
 
 const STREAM_UNAVAILABLE_CODE = "STREAM_UNAVAILABLE";
@@ -50,7 +56,7 @@ const streamAnalyzeFloorPlan = async (file, options = {}) => {
 
   const response = await fetch(`${PIPELINE_BASE_URL}/analyze/stream`, {
     method: "POST",
-    body: formData,
+    headers: authHeaders(), body: formData,
     signal: options.signal,
   });
 

@@ -6,7 +6,7 @@ const client = new Groq({ apiKey: GROQ_API_KEY });
 // Free tier TPM limits (as of 2025):
 // llama-3.3-70b-versatile: 12,000 TPM
 // llama3-8b-8192:          6,000 TPM
-const MODEL_FALLBACK_CHAIN = ["llama-3.3-70b-versatile", "llama3-8b-8192"];
+const MODEL_FALLBACK_CHAIN = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"];
 
 // Keep final prompt safely under the lowest model's TPM (~6000 tokens ≈ 24000 chars).
 // We target 3500 tokens of input to leave room for system text + output.
@@ -131,7 +131,7 @@ const generateWithFallback = async (prompt, options = {}) => {
 
         const response = await client.chat.completions.create({
           model: modelName,
-          max_tokens: maxTokens,
+          max_tokens: maxTokens, reasoning_effort: "low",
           messages: [{ role: "user", content: prompt }],
         });
 
@@ -205,6 +205,7 @@ Your task is to explain construction material recommendations for a building flo
 RULES:
 - Be practical and realistic, in simple human-readable English.
 - Do NOT invent fake engineering calculations.
+- The span values are rough wall lengths, not structural spans. Never call a material safe for a length, and do not quote percentages or ratings that are not in the data.
 - Only explain based on the provided data.
 - Mention cost, strength, and durability tradeoffs.
 - Explain why the top-ranked material is preferred over alternatives.
@@ -268,7 +269,13 @@ export const generateChatResponse = async ({
     );
 
   const projectData = contextData ?? {};
-  const trimmedProjectData = trimProjectData(projectData, CHAT_MAX_DATA_CHARS);
+  const seen = new Set();
+  const trimmedProjectData = {
+    building: projectData.buildingSummary,
+    elements: (projectData.recommendationSummary || [])
+      .filter((e) => !seen.has(e.element) && seen.add(e.element))
+      .map((e) => ({ element: e.element, top3: (e.topOptions || []).slice(0, 3).map((m) => ({ name: m.name, costPerSqMInr: m.costPerSqMInr, strength: m.strength, durability: m.durability })) })),
+  };
   const slimHistory = Array.isArray(chatHistory)
     ? chatHistory.slice(-8).map((msg) => ({
         sender: msg?.sender === "user" ? "user" : "assistant",
@@ -291,7 +298,7 @@ Rules:
 - Avoid long introductions.
 
 Internal AI explanation context (do not expose unless user asks for explanation details):
-${safeExplanation || "No explanation provided."}
+${safeExplanation.slice(0, 3000) || "No explanation provided."}
 
 Trimmed project data:
 ${typeof trimmedProjectData === "string" ? trimmedProjectData : JSON.stringify(trimmedProjectData, null, 2)}
@@ -302,7 +309,7 @@ ${JSON.stringify(slimHistory, null, 2)}
 User question:
 ${safeQuestion}
 
-Provide a direct and precise answer.
+Answer in under 120 words. Use short headings and bullet lists, one item per line. Never use tables.
 `;
 
   try {
@@ -310,10 +317,7 @@ Provide a direct and precise answer.
       maxTokens: CHAT_MAX_TOKENS,
     });
 
-    return truncateToWordLimit(
-      rawReply,
-      wantsFullData ? CHAT_FULL_DATA_MAX_WORDS : CHAT_MAX_WORDS,
-    );
+    return rawReply;
   } catch (error) {
     console.error("Groq Chat Error:", error.message);
     return "I could not generate a chat response right now. Please try again.";

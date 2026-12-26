@@ -24,7 +24,7 @@ const resolveEffectiveType = (elementType, span) => {
     return "beam";
   }
 
-  if (span > 5 && elementType !== "slab" && elementType !== "column") {
+  if (span > 5 && !["slab", "column", "load_bearing_wall", "partition_wall"].includes(elementType)) {
     return "long_span";
   }
 

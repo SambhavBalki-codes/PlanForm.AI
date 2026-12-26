@@ -29,7 +29,7 @@ function LayoutViewer({ parsedLayout, image, coordinateImagePath }) {
     }
   };
 
-  const backendBase = "http://localhost:5000";
+  const backendBase = (import.meta.env.VITE_API_URL || "http://localhost:5000");
 
   const coordinateImageUrl = coordinateImagePath
     ? `${backendBase}/${coordinateImagePath.replace(/\\/g, "/")}`

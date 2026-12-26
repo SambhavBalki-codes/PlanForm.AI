@@ -41,7 +41,7 @@ pub struct BlueprintRegistryContract;
 impl BlueprintRegistryContract {
     /// Initialize the contract
     pub fn initialize(env: Env) {
-        env.storage().instance().set(&COUNTER, &0u64);
+        if !env.storage().instance().has(&COUNTER) { env.storage().instance().set(&COUNTER, &0u64); }
     }
 
     /// Register a new blueprint on the blockchain

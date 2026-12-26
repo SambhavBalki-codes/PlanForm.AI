@@ -1,7 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { useEffect, useState } from "react";
-import Home from "../assets/Home.png"
+import Home from "../assets/Home.webp"
 
 function HomePage() {
   const navigate = useNavigate();
@@ -108,67 +108,31 @@ function HomePage() {
 
       {/* HOW IT WORKS */}
       <div className="relative z-10 py-32 border-t border-white/10">
-        <div className="max-w-7xl mx-auto px-6">
+        <div className="max-w-6xl mx-auto px-6">
           <div className="text-center mb-24">
-            <h2 className="text-5xl font-semibold">How It Works</h2>
-            <p className="text-zinc-400 mt-4">
-              A high-performance AI pipeline for structural intelligence
-            </p>
+            <h2 className="text-5xl font-semibold bg-gradient-to-r from-white to-indigo-300 bg-clip-text text-transparent">How It Works</h2>
+            <div className="mx-auto mt-5 h-1 w-20 rounded-full bg-gradient-to-r from-indigo-500 to-cyan-500" />
+            <p className="text-zinc-400 mt-5">A high-performance AI pipeline for structural intelligence</p>
           </div>
 
           <div className="relative">
-            <div
-              className="absolute left-1/2 top-0 h-full w-[3px]
-              bg-gradient-to-b from-indigo-500 via-blue-500 to-transparent
-              -translate-x-1/2 blur-[1px]"
-            />
+            <div className="hidden md:block absolute left-1/2 top-0 h-full w-[2px] -translate-x-1/2 bg-gradient-to-b from-indigo-500 via-cyan-500 to-transparent shadow-[0_0_18px_rgba(99,102,241,0.8)]" />
 
             {steps.map((step, i) => {
               const isLeft = i % 2 === 0;
-
               return (
-                <motion.div
-                  key={i}
-                  initial={{ opacity: 0, x: isLeft ? -80 : 80 }}
-                  whileInView={{ opacity: 1, x: 0 }}
-                  transition={{ duration: 0.6, delay: i * 0.15 }}
-                  className={`relative flex items-center mb-24 ${
-                    isLeft ? "justify-start" : "justify-end"
-                  }`}
-                >
-                  {/* 🔥 GRADIENT BORDER CARD */}
-                  <div className="group relative w-full md:w-[45%]">
-                    <div
-                      className="p-[1px] rounded-2xl
-                      bg-gradient-to-r from-indigo-500/40 via-blue-500/30 to-cyan-500/40
-                      hover:from-indigo-500 hover:to-cyan-500 transition-all duration-500"
-                    >
-                      <div className="bg-[#0b0f19]/90 backdrop-blur-xl rounded-2xl p-7">
-                        <div className="text-xs text-indigo-300 mb-2 tracking-widest">
-                          STEP 0{i + 1}
-                        </div>
-
-                        <h3 className="text-2xl font-semibold mb-3">
-                          {step.title}
-                        </h3>
-
-                        <p className="text-zinc-400 text-sm leading-relaxed">
-                          {step.desc}
-                        </p>
-                      </div>
+                <motion.div key={step.title} initial={{ opacity: 0, x: isLeft ? -60 : 60 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true, amount: 0.4 }} transition={{ duration: 0.6 }} className={`relative flex items-center mb-14 ${isLeft ? "justify-start" : "justify-end"}`}>
+                  <div className="group w-full md:w-[44%] rounded-2xl p-[1px] bg-gradient-to-br from-indigo-500/60 via-white/10 to-cyan-500/60 transition duration-300 hover:-translate-y-2 hover:from-indigo-400 hover:to-cyan-400 hover:shadow-[0_20px_60px_rgba(99,102,241,0.35)]">
+                    <div className="relative overflow-hidden rounded-2xl bg-[#0b0f19]/95 p-8">
+                      <span aria-hidden="true" className="absolute right-4 top-3 text-7xl font-bold leading-none text-indigo-200/[0.12] transition group-hover:text-indigo-300/20">0{i + 1}</span>
+                      <span className="inline-block rounded-full border border-indigo-400/30 bg-indigo-500/10 px-3 py-1 text-xs tracking-widest text-indigo-300">STEP 0{i + 1}</span>
+                      <h3 className="mt-4 text-2xl font-semibold transition group-hover:text-cyan-300">{step.title}</h3>
+                      <p className="mt-3 text-zinc-400 leading-relaxed">{step.desc}</p>
                     </div>
                   </div>
 
-                  {/* NODE */}
-                  <div className="absolute left-1/2 -translate-x-1/2 flex flex-col items-center">
-                    <motion.div
-                      animate={{ scale: [1, 1.2, 1] }}
-                      transition={{ repeat: Infinity, duration: 2 }}
-                      className="w-14 h-14 rounded-xl bg-gradient-to-r from-indigo-500 to-blue-500
-                      flex items-center justify-center text-white font-bold shadow-xl"
-                    >
-                      {i + 1}
-                    </motion.div>
+                  <div className="hidden md:flex absolute left-1/2 -translate-x-1/2 h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500 to-cyan-500 font-bold ring-8 ring-indigo-500/15 shadow-[0_0_30px_rgba(99,102,241,0.7)]">
+                    {i + 1}
                   </div>
                 </motion.div>
               );

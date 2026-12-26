@@ -14,7 +14,7 @@ import {
 } from "../../services/stellar";
 
 const BlueprintRegistry = ({
-  analysisResults,
+  onRegistered, analysisResults,
   projectName = "Floor Plan Analysis",
 }) => {
   const [walletState, setWalletState] = useState({
@@ -73,7 +73,7 @@ const BlueprintRegistry = ({
       const costEstimate =
         analysisResults.totalCost || analysisResults.estimatedCost || 0;
       // Room count tracking is disabled; keep a stable placeholder for contract arg.
-      const roomsCount = 1;
+      const roomsCount = 0;
       const totalAreaSqft =
         analysisResults.totalArea || analysisResults.area || 0;
 
@@ -86,7 +86,7 @@ const BlueprintRegistry = ({
         totalAreaSqft: Math.floor(totalAreaSqft),
       });
 
-      setTransactionResult(result);
+      setTransactionResult(result); if (result.success) onRegistered?.(result);
 
       if (result.success) {
         // Refresh user blueprints and count
@@ -112,9 +112,9 @@ const BlueprintRegistry = ({
   };
 
   const formatCurrency = (amount) => {
-    return new Intl.NumberFormat("en-US", {
+    return new Intl.NumberFormat("en-IN", {
       style: "currency",
-      currency: "USD",
+      currency: "INR",
       maximumFractionDigits: 0,
     }).format(amount);
   };

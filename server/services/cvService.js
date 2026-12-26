@@ -2,28 +2,15 @@ import axios from "axios";
 import fs from "fs";
 import FormData from "form-data";
 
+const CV_URL = process.env.CV_SERVICE_URL || "http://localhost:8000";
+
 export const parseFloorPlanWithCV = async (filePath) => {
-  try {
-    const formData = new FormData();
-    formData.append("file", fs.createReadStream(filePath));
+  const formData = new FormData();
+  formData.append("file", fs.createReadStream(filePath));
 
-    const response = await axios.post(
-      "http://localhost:8000/parse-floorplan",
-      formData,
-      {
-        headers: formData.getHeaders(),
-      },
-    );
-
-    return response.data;
-  } catch (error) {
-    console.error("CV Service Error:", error.message);
-
-    return {
-      walls: 28,
-      openings: 6,
-      wallSegments: [],
-      roomPolygons: [],
-    };
-  }
+  const response = await axios.post(`${CV_URL}/parse-floorplan`, formData, {
+    headers: formData.getHeaders(),
+    timeout: 120000,
+  });
+  if (process.env.CV_SERVICE_URL) response.data.coordinateImagePath = ""; return response.data;
 };
