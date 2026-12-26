@@ -39,6 +39,12 @@ function UploadPage() {
       }, {}),
     [processingSteps],
   );
+  const progressPercent = Math.round(
+    ((completedSteps.length +
+      (activeStep >= 0 && !completedSteps.includes(activeStep) ? 0.5 : 0)) /
+      processingSteps.length) *
+      100,
+  );
 
   const navigate = useNavigate();
 
@@ -150,8 +156,8 @@ function UploadPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#0b0f19] via-[#0f172a] to-[#020617] flex items-center justify-center px-6">
-      <div className="w-full max-w-3xl">
+    <div className="min-h-screen bg-gradient-to-br from-[#0b0f19] via-[#0f172a] to-[#020617] flex justify-center px-6 pt-28 pb-10">
+      <div className="w-full max-w-6xl">
         {/* Header */}
         <div className="text-center mb-10">
           <h1 className="text-5xl font-semibold tracking-tight bg-gradient-to-r from-indigo-400 to-blue-500 bg-clip-text text-transparent">
@@ -163,109 +169,128 @@ function UploadPage() {
         </div>
 
         {/* Card */}
-        <div className="bg-white/5 backdrop-blur-2xl border border-white/10 rounded-3xl shadow-2xl p-8 transition-all duration-300">
-          <ImageUploader
-            image={image}
-            setImage={setImage}
-            setImageFile={setImageFile}
-          />
+        <div className="rounded-3xl border border-white/10 bg-white/5 p-5 shadow-2xl backdrop-blur-2xl transition-all duration-300 sm:p-8">
+          <div className={loading ? "grid items-start gap-6 md:grid-cols-[minmax(0,1.1fr)_minmax(280px,0.9fr)]" : "mx-auto max-w-3xl"}>
+            <div className="min-w-0">
+              <ImageUploader
+                image={image}
+                setImage={setImage}
+                setImageFile={setImageFile}
+              />
 
-          {loading && (
-            <div className="mt-8 rounded-2xl border border-cyan-400/30 bg-gradient-to-r from-cyan-500/10 via-sky-500/10 to-indigo-500/10 p-5">
-              <div className="mb-4 flex items-center justify-between">
-                <p className="text-sm font-medium uppercase tracking-[0.18em] text-cyan-200/90">
-                  Analysis in progress
+              {/* Button */}
+              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+                <button
+                  onClick={handleAnalyze}
+                  disabled={loading || !imageFile}
+                  className={`w-full py-4 rounded-xl text-lg font-semibold transition-all duration-300
+                ${
+                  loading || !imageFile
+                    ? "bg-zinc-700 text-zinc-400 cursor-not-allowed"
+                    : "bg-gradient-to-r from-indigo-500 to-blue-500 text-white hover:from-indigo-600 hover:to-blue-600 shadow-lg hover:scale-[1.02]"
+                }`}
+                >
+                  {loading ? (
+                    <span className="flex items-center justify-center gap-2">
+                      <span className="animate-spin h-5 w-5 border-2 border-white border-t-transparent rounded-full"></span>
+                      Analyzing floor plan...
+                    </span>
+                  ) : canRetry ? (
+                    "Retry Analysis"
+                  ) : (
+                    "Analyze Floor Plan"
+                  )}
+                </button>
+
+                <button
+                  onClick={handleCancelAnalysis}
+                  disabled={!loading}
+                  className={`w-full sm:max-w-[210px] py-4 rounded-xl text-lg font-semibold transition-all duration-300 ${
+                    loading
+                      ? "border border-rose-300/70 bg-rose-500/20 text-rose-100 hover:bg-rose-500/30"
+                      : "border border-zinc-700 bg-zinc-800/60 text-zinc-500 cursor-not-allowed"
+                  }`}
+                >
+                  Cancel Analysis
+                </button>
+              </div>
+
+              {errorMessage && !loading && (
+                <p className="mt-4 rounded-lg border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+                  {errorMessage}
                 </p>
-                <span className="text-xs text-zinc-300">
+              )}
+            </div>
+
+            {loading && (
+              <section aria-label="Floor plan analysis progress" className="min-w-0 rounded-2xl border border-slate-700 bg-slate-950/60 p-5 sm:p-6">
+              <div className="flex items-start justify-between gap-4">
+                <div>
+                  <h2 className="text-lg font-semibold text-white">Analyzing your floor plan</h2>
+                  <p role="status" aria-live="polite" className="mt-1 text-sm text-slate-400">{statusMessage}</p>
+                </div>
+                <span className="shrink-0 rounded-lg border border-indigo-400/20 bg-indigo-500/10 px-3 py-1.5 text-xs font-medium text-indigo-200">
                   Step {Math.max(activeStep + 1, 1)} of {processingSteps.length}
                 </span>
               </div>
 
-              <p className="mb-4 text-sm text-zinc-300">{statusMessage}</p>
-
-              <div className="overflow-x-auto pb-1">
-                <div className="flex min-w-max items-stretch gap-3">
-                  {processingSteps.map((step, index) => {
-                    const isCompleted = completedSteps.includes(index);
-                    const isActive = index === activeStep;
-
-                    return (
-                      <div
-                        key={step.key}
-                        className={`min-w-[190px] rounded-xl border px-4 py-3 transition-all duration-500 ${
-                          isCompleted
-                            ? "border-emerald-300/60 bg-emerald-400/15 text-emerald-100"
-                            : isActive
-                              ? "border-cyan-300/70 bg-cyan-400/20 text-cyan-100 shadow-[0_0_30px_rgba(34,211,238,0.2)]"
-                              : "border-white/15 bg-white/5 text-zinc-400"
-                        }`}
-                      >
-                        <div className="flex items-center gap-2">
-                          <span
-                            className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold ${
-                              isCompleted
-                                ? "bg-emerald-300/30 text-emerald-100"
-                                : isActive
-                                  ? "bg-cyan-300/30 text-cyan-100 animate-pulse"
-                                  : "bg-white/10 text-zinc-300"
-                            }`}
-                          >
-                            {isCompleted ? "✓" : index + 1}
-                          </span>
-                          <p className="text-sm font-semibold leading-snug">
-                            {step.label}
-                          </p>
-                        </div>
-                      </div>
-                    );
-                  })}
+              <div className="mt-5">
+                <div className="mb-2 flex items-center justify-between text-xs text-slate-400">
+                  <span>Overall progress</span>
+                  <span>{progressPercent}%</span>
+                </div>
+                <div
+                  role="progressbar"
+                  aria-label="Analysis progress"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={progressPercent}
+                  className="h-2 overflow-hidden rounded-full bg-slate-800"
+                >
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-indigo-500 via-blue-500 to-cyan-400 transition-all duration-500"
+                    style={{ width: `${progressPercent}%` }}
+                  />
                 </div>
               </div>
-            </div>
-          )}
 
-          {/* Button */}
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
-            <button
-              onClick={handleAnalyze}
-              disabled={loading || !imageFile}
-              className={`w-full py-4 rounded-xl text-lg font-semibold transition-all duration-300
-            ${
-              loading || !imageFile
-                ? "bg-zinc-700 text-zinc-400 cursor-not-allowed"
-                : "bg-gradient-to-r from-indigo-500 to-blue-500 text-white hover:from-indigo-600 hover:to-blue-600 shadow-lg hover:scale-[1.02]"
-            }`}
-            >
-              {loading ? (
-                <span className="flex items-center justify-center gap-2">
-                  <span className="animate-spin h-5 w-5 border-2 border-white border-t-transparent rounded-full"></span>
-                  Processing Floor Plan...
-                </span>
-              ) : canRetry ? (
-                "Retry Analysis"
-              ) : (
-                "Analyze Floor Plan"
-              )}
-            </button>
+              <div className="mt-5 grid grid-cols-1 gap-2 xl:grid-cols-2">
+                {processingSteps.map((step, index) => {
+                  const isCompleted = completedSteps.includes(index);
+                  const isActive = index === activeStep;
 
-            <button
-              onClick={handleCancelAnalysis}
-              disabled={!loading}
-              className={`w-full sm:max-w-[210px] py-4 rounded-xl text-lg font-semibold transition-all duration-300 ${
-                loading
-                  ? "border border-rose-300/70 bg-rose-500/20 text-rose-100 hover:bg-rose-500/30"
-                  : "border border-zinc-700 bg-zinc-800/60 text-zinc-500 cursor-not-allowed"
-              }`}
-            >
-              Cancel Analysis
-            </button>
+                  return (
+                    <div
+                      key={step.key}
+                      aria-current={isActive ? "step" : undefined}
+                      className={`flex min-w-0 items-center gap-3 rounded-xl border px-3 py-2.5 transition-colors duration-300 ${
+                        isCompleted
+                          ? "border-emerald-400/25 bg-emerald-400/[0.06] text-emerald-100"
+                          : isActive
+                            ? "border-cyan-400/40 bg-cyan-400/[0.08] text-white"
+                            : "border-slate-800 bg-slate-900/50 text-slate-400"
+                      }`}
+                    >
+                      <span
+                        className={`inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
+                          isCompleted
+                            ? "bg-emerald-400/15 text-emerald-300"
+                            : isActive
+                              ? "bg-cyan-400/15 text-cyan-200"
+                              : "bg-slate-800 text-slate-400"
+                        }`}
+                      >
+                        {isCompleted ? "✓" : index + 1}
+                      </span>
+                      <p className="min-w-0 flex-1 text-sm font-medium leading-snug">{step.label}</p>
+                      {isActive && <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-cyan-300" />}
+                    </div>
+                  );
+                })}
+              </div>
+              </section>
+            )}
           </div>
-
-          {errorMessage && !loading && (
-            <p className="mt-4 rounded-lg border border-amber-400/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
-              {errorMessage}
-            </p>
-          )}
         </div>
       </div>
     </div>

@@ -60,6 +60,24 @@ router.get("/:id", async (req, res) => {
   res.json({ success: true, analysis });
 });
 
+router.patch("/:id", async (req, res) => {
+  const name = typeof req.body?.name === "string" ? req.body.name.trim() : "";
+  if (!name) {
+    return res.status(400).json({ success: false, message: "A plan name is required." });
+  }
+  if (name.length > 100) {
+    return res.status(400).json({ success: false, message: "Plan names must be 100 characters or fewer." });
+  }
+
+  const analysis = await Analysis.findOneAndUpdate(
+    { _id: req.params.id, user: req.userId },
+    { $set: { name } },
+    { new: true, runValidators: true },
+  ).select("_id name");
+  if (!analysis) return res.status(404).json({ success: false });
+  res.json({ success: true, analysis });
+});
+
 router.delete("/:id", async (req, res) => {
   const analysis = await Analysis.findOneAndDelete({ _id: req.params.id, user: req.userId });
   if (!analysis) return res.status(404).json({ success: false });

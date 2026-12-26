@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import LayoutViewer from "../components/LayoutViewer";
 import ModelViewer from "../components/ModelViewer";
@@ -9,9 +9,14 @@ import { BlueprintRegistry } from "../components/stellar";
 import ChatbotWidget from "../components/ChatBotWidget";
 import SaveAnalysis from "../components/SaveAnalysis";
 
+const tabs = ["Layout", "3D", "Materials", "Report", "Blockchain"];
+const panelClass = "bg-slate-800/60 border border-slate-700 rounded-2xl p-6 shadow-lg";
+
 function ResultsPage() {
   const location = useLocation();
   const navigate = useNavigate();
+  const [activeTab, setActiveTab] = useState(tabs[0]);
+  const tabRefs = useRef([]);
 
   useEffect(() => {
     const previousScrollRestoration = window.history.scrollRestoration;
@@ -62,6 +67,64 @@ function ResultsPage() {
     totalArea: Math.round(floorM2 * 10.7639),
     materials: recommendations,
   };
+  const panels = {
+    Layout: (
+      <div className={panelClass}>
+        <LayoutViewer
+          parsedLayout={parsedLayout}
+          image={image}
+          coordinateImagePath={parsedLayout.coordinateImagePath}
+        />
+      </div>
+    ),
+    "3D": (
+      <div className={panelClass}>
+        <ModelViewer
+          wallSegments={parsedLayout.wallSegments}
+          roomPolygons={parsedLayout.roomPolygons}
+          doorsData={parsedLayout.doorsData}
+          windowsData={parsedLayout.windowsData}
+          openingsData={parsedLayout.openingsData}
+        />
+      </div>
+    ),
+    Materials: (
+      <div className="space-y-8">
+        <div className={panelClass}>
+          <MaterialPanel recommendations={recommendations} />
+        </div>
+        <div className={panelClass}>
+          <TradeOff recommendations={recommendations} />
+        </div>
+      </div>
+    ),
+    Report: (
+      <div className={panelClass}>
+        <ExplanationPanel aiExplanation={aiExplanation} />
+      </div>
+    ),
+    Blockchain: (
+      <div className={panelClass}>
+        <BlueprintRegistry
+          analysisResults={analysisResults}
+          projectName={`Floor Plan - ${new Date().toLocaleDateString()}`}
+        />
+      </div>
+    ),
+  };
+
+  const handleTabKeyDown = (event, index) => {
+    let nextIndex;
+    if (event.key === "ArrowRight") nextIndex = (index + 1) % tabs.length;
+    if (event.key === "ArrowLeft") nextIndex = (index - 1 + tabs.length) % tabs.length;
+    if (event.key === "Home") nextIndex = 0;
+    if (event.key === "End") nextIndex = tabs.length - 1;
+    if (nextIndex === undefined) return;
+
+    event.preventDefault();
+    setActiveTab(tabs[nextIndex]);
+    tabRefs.current[nextIndex]?.focus();
+  };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-gray-900 to-black text-white pt-24">
@@ -87,51 +150,50 @@ function ResultsPage() {
         </div>
 
         {/* CONTENT */}
-{!location.state?.saved && <SaveAnalysis result={result} image={image} />}
-        <div className="space-y-8">
-          <div className="bg-slate-800/60 border border-slate-700 rounded-2xl p-6 shadow-lg">
-            <LayoutViewer
-              parsedLayout={parsedLayout}
-              image={image}
-              coordinateImagePath={parsedLayout.coordinateImagePath}
-            />
-          </div>
-
-          <div className="bg-slate-800/60 border border-slate-700 rounded-2xl p-6 shadow-lg">
-            <ModelViewer
-              wallSegments={parsedLayout.wallSegments}
-              roomPolygons={parsedLayout.roomPolygons}
-              doorsData={parsedLayout.doorsData}
-              windowsData={parsedLayout.windowsData}
-              openingsData={parsedLayout.openingsData}
-            />
-          </div>
-
-          <div className="bg-slate-800/60 border border-slate-700 rounded-2xl p-6 shadow-lg">
-            <MaterialPanel recommendations={recommendations} />
-          </div>
-
-          <div className="bg-slate-800/60 border border-slate-700 rounded-2xl p-6 shadow-lg">
-            <TradeOff recommendations={recommendations} />
-          </div>
-
-          <div className="bg-slate-800/60 border border-slate-700 rounded-2xl p-6 shadow-lg">
-            <ExplanationPanel aiExplanation={aiExplanation} />
-          </div>
-          {/* Stellar Blockchain Integration */}
-          <div className="bg-slate-800/60 border border-slate-700 rounded-2xl p-6 shadow-lg">
-            <BlueprintRegistry
-              analysisResults={analysisResults}
-              projectName={`Floor Plan - ${new Date().toLocaleDateString()}`}
-            />
-          </div>
-
-          <ChatbotWidget
-            aiExplanation={aiExplanation}
-            recommendations={recommendations}
-            parsedLayout={parsedLayout}
-          />
+        {!location.state?.saved && <SaveAnalysis result={result} image={image} />}
+        <div role="tablist" aria-label="Analysis results" className="flex gap-1 overflow-x-auto border-b border-slate-700">
+          {tabs.map((tab, index) => (
+            <button
+              key={tab}
+              ref={(element) => { tabRefs.current[index] = element; }}
+              id={`results-tab-${index}`}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === tab}
+              aria-controls={`results-panel-${index}`}
+              tabIndex={activeTab === tab ? 0 : -1}
+              onClick={() => setActiveTab(tab)}
+              onKeyDown={(event) => handleTabKeyDown(event, index)}
+              className={`shrink-0 border-b-2 px-4 py-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-cyan-400 ${
+                activeTab === tab
+                  ? "border-emerald-400 text-emerald-300"
+                  : "border-transparent text-gray-400 hover:border-slate-500 hover:text-white"
+              }`}
+            >
+              {tab}
+            </button>
+          ))}
         </div>
+
+        {tabs.map((tab, index) => (
+          <div
+            key={tab}
+            id={`results-panel-${index}`}
+            role="tabpanel"
+            aria-labelledby={`results-tab-${index}`}
+            tabIndex={0}
+            hidden={activeTab !== tab}
+            className="mt-6 outline-none focus-visible:ring-2 focus-visible:ring-cyan-400"
+          >
+            {activeTab === tab && panels[tab]}
+          </div>
+        ))}
+
+        <ChatbotWidget
+          aiExplanation={aiExplanation}
+          recommendations={recommendations}
+          parsedLayout={parsedLayout}
+        />
       </div>
     </div>
   );

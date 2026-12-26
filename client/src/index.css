@@ -16,6 +16,8 @@ h3 {
 body {
   background-color: #020617;
   background-image:
+    radial-gradient(ellipse 14rem 10rem at 0% 0%, rgba(67, 56, 202, 0.05), transparent 75%),
+    radial-gradient(ellipse 16rem 11rem at 100% 100%, rgba(37, 99, 235, 0.05), transparent 75%),
     linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
     linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
   background-size: 40px 40px;

@@ -5,6 +5,7 @@ import UploadPage from "./pages/UploadPage";
 import ResultsPage from "./pages/ResultsPage";
 import AboutUs from "./pages/AboutUs";
 import LoginPage from "./pages/LoginPage";
+import TeamPage from "./pages/TeamPage";
 import ProfilePage from "./pages/ProfilePage";
 import { useAuth } from "./context/AuthContext";
 
@@ -25,6 +26,7 @@ function App() {
         <Route path="/" element={<HomePage />} />
         <Route path="/about" element={<AboutUs />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/team" element={<TeamPage />} />
         <Route element={<RequireLogin />}>
           <Route path="/analyze" element={<UploadPage />} />
           <Route path="/results" element={<ResultsPage />} />
