@@ -31,7 +31,7 @@ function Footer() {
               {[
                 { name: "Home", path: "/" },
                 { name: "Analyze", path: "/analyze" },
-                { name: "About", path: "/about" },
+                { name: "About", path: "/about" }, { name: "Privacy", path: "/privacy" },
               ].map((item, i) => (
                 <li key={i}>
                   <NavLink

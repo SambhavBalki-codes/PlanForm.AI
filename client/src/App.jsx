@@ -6,6 +6,7 @@ import { lazy, Suspense, useLayoutEffect } from "react";
 const ResultsPage = lazy(() => import("./pages/ResultsPage"));
 import AboutUs from "./pages/AboutUs";
 import LoginPage from "./pages/LoginPage";
+import PrivacyPage from "./pages/PrivacyPage";
 import TeamPage from "./pages/TeamPage";
 import ProfilePage from "./pages/ProfilePage";
 import { useAuth } from "./context/AuthContext";
@@ -38,6 +39,7 @@ function App() {
         <Route path="/" element={<HomePage />} />
         <Route path="/about" element={<AboutUs />} />
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/privacy" element={<PrivacyPage />} />
         <Route path="/team" element={<TeamPage />} />
         <Route element={<RequireLogin />}>
           <Route path="/analyze" element={<UploadPage />} />
