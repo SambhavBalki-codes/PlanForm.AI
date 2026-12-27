@@ -64,7 +64,7 @@ const streamAnalyzeFloorPlan = async (file, options = {}) => {
     if ([404, 405, 501].includes(response.status)) {
       throw createStreamUnavailableError("Streaming endpoint is unavailable");
     }
-    throw new Error("Unable to start analysis pipeline");
+    if (response.status === 429) throw Object.assign(new Error((await response.json()).message), { limit: true }); throw new Error("Unable to start analysis pipeline");
   }
 
   const contentType = response.headers.get("content-type") || "";

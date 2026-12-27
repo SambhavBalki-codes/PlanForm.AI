@@ -1,4 +1,4 @@
-import fs from "fs"; import express from "express"; import { requireAuth } from "../middleware/auth.js";
+import fs from "fs"; import { rateLimit } from "../middleware/rateLimit.js"; import express from "express"; import { requireAuth } from "../middleware/auth.js";
 import {
   analyzeFloorPlan,
   analyzeFloorPlanStream,
@@ -12,14 +12,14 @@ const removeUpload = (req, res, next) => {
   next();
 };
 
-const router = express.Router(); router.use(requireAuth);
+const analyzeLimit = rateLimit(10, "analyses"); const router = express.Router(); router.use(requireAuth);
 
-router.post("/analyze", upload.single("floorPlan"), removeUpload, analyzeFloorPlan);
+router.post("/analyze", analyzeLimit, upload.single("floorPlan"), removeUpload, analyzeFloorPlan);
 router.post(
   "/analyze/stream",
-  upload.single("floorPlan"), removeUpload,
+  analyzeLimit, upload.single("floorPlan"), removeUpload,
   analyzeFloorPlanStream,
 );
-router.post("/chat", chatWithAssistant);
+router.post("/chat", rateLimit(30, "chat messages"), chatWithAssistant);
 
 export default router;

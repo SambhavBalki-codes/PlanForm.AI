@@ -49,12 +49,12 @@ function ChatbotWidget({ aiExplanation, recommendations, parsedLayout }) {
           text: data?.reply || "I could not generate a response right now.",
         },
       ]);
-    } catch {
+    } catch (error) {
       setMessages((prev) => [
         ...prev,
         {
           sender: "bot",
-          text: "Unable to connect to AI service right now. Please try again.",
+          text: error.response?.data?.message || "Unable to connect to AI service right now. Please try again.",
         },
       ]);
     } finally {

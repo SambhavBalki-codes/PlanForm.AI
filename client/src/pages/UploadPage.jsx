@@ -141,7 +141,7 @@ function UploadPage() {
       } else {
         shouldResetStatus = false;
         setStatusMessage("Analysis failed.");
-        setErrorMessage("Failed to analyze floor plan. Please retry.");
+        setErrorMessage(error.limit ? error.message : "Failed to analyze floor plan. Please retry.");
         setCanRetry(Boolean(imageFile));
       }
     } finally {
