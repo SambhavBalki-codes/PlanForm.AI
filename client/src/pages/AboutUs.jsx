@@ -73,12 +73,12 @@ export default function AboutUs() {
       ></div>
 
       {/* CONTENT */}
-      <div className="relative z-10 max-w-6xl mx-auto px-6 pt-28 pb-16">
+      <div className="relative z-10 mx-auto max-w-6xl px-4 pb-12 pt-28 sm:px-6 sm:pb-16">
         {/* TITLE */}
         <motion.h1
           initial={{ opacity: 0, y: 40 }}
           animate={{ opacity: 1, y: 0 }}
-          className="text-5xl md:text-6xl font-bold text-center mb-16 bg-gradient-to-r from-blue-400 to-purple-500 bg-clip-text text-transparent"
+          className="mb-10 text-center text-4xl font-bold bg-gradient-to-r from-blue-400 to-purple-500 bg-clip-text text-transparent sm:mb-14 sm:text-5xl md:mb-16 md:text-6xl"
         >
           About Our Project
         </motion.h1>
@@ -89,7 +89,7 @@ export default function AboutUs() {
             key={i}
             initial={{ opacity: 0, y: 60, scale: 0.95 }}
             whileInView={{ opacity: 1, y: 0, scale: 1 }}
-            whileHover={{ scale: 1.03 }}
+            whileHover={{ scale: 1.01 }}
             transition={{ duration: 0.5, delay: i * 0.1 }}
             className="mb-12"
           >
@@ -99,26 +99,26 @@ export default function AboutUs() {
                 <div className="absolute inset-0 rounded-2xl bg-gradient-to-r from-blue-500 via-purple-500 to-pink-500 opacity-0 group-hover:opacity-100 blur-xl transition duration-500"></div>
 
                 {/* CARD */}
-                <div className="relative rounded-2xl p-8 bg-[#0f172a]/80 backdrop-blur-xl border border-white/10 overflow-hidden">
+                <div className="relative rounded-2xl border border-white/10 bg-[#0f172a]/80 p-5 backdrop-blur-xl overflow-hidden sm:p-7 md:p-8">
                   {/* LIGHT SWEEP */}
                   <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition duration-700">
                     <div className="w-full h-full bg-gradient-to-r from-transparent via-white/10 to-transparent translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-1000"></div>
                   </div>
 
                   {/* TITLE */}
-                  <h2 className="text-2xl font-bold mb-5 bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent">
+                  <h2 className="mb-4 pr-2 text-xl font-bold bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent sm:mb-5 sm:text-2xl">
                     {section.title}
                   </h2>
 
                   {/* CONTENT */}
-                  <ul className="space-y-3 text-gray-300">
+                  <ul className="space-y-3 text-sm text-gray-300 sm:text-base">
                     {section.content.map((item, idx) => (
                       <motion.li
                         key={idx}
                         whileHover={{ x: 6 }}
-                        className="flex items-center gap-2 cursor-pointer transition"
+                        className="flex items-start gap-2 transition"
                       >
-                        <span className="w-2 h-2 bg-blue-400 rounded-full"></span>
+                        <span className="mt-2 h-2 w-2 shrink-0 rounded-full bg-blue-400"></span>
                         {item}
                       </motion.li>
                     ))}

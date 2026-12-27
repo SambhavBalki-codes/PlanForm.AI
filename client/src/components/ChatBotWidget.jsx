@@ -70,14 +70,14 @@ function ChatbotWidget({ aiExplanation, recommendations, parsedLayout }) {
         onClick={toggleChat}
         className="
           fixed
-          bottom-6
-          right-6
+          bottom-4
+          right-3
           z-50
           bg-indigo-600
           hover:bg-indigo-700
           text-white
-          w-14
-          h-14
+          h-12
+          w-12
           rounded-full
           shadow-lg
           flex
@@ -85,6 +85,13 @@ function ChatbotWidget({ aiExplanation, recommendations, parsedLayout }) {
           justify-center
           text-xl
           transition
+          focus-visible:outline-none
+          focus-visible:ring-2
+          focus-visible:ring-cyan-300
+          sm:bottom-6
+          sm:right-6
+          sm:h-14
+          sm:w-14
         "
       >
         💬
@@ -96,10 +103,18 @@ function ChatbotWidget({ aiExplanation, recommendations, parsedLayout }) {
         <div
           className="
             fixed
-            bottom-24
-            right-6
-            w-96
-            h-[520px]
+            bottom-16
+            left-3
+            right-3
+            h-[65dvh]
+            min-h-[240px]
+            max-h-[calc(100dvh-5rem)]
+            sm:bottom-24
+            sm:min-h-[320px]
+            sm:left-auto
+            sm:right-6
+            sm:h-[520px]
+            sm:w-96
             bg-[#0E1117]
             border border-[#1E2330]
             rounded-xl
@@ -181,14 +196,18 @@ function ChatbotWidget({ aiExplanation, recommendations, parsedLayout }) {
               placeholder="Ask about materials or calculations..."
               disabled={isLoading}
               className="
+                min-w-0
                 flex-1
                 bg-[#151820]
                 border border-[#1E2330]
                 rounded-lg
-                px-3
+                px-2
                 py-2
                 text-sm
                 focus:outline-none
+                focus:ring-2
+                focus:ring-indigo-400
+                sm:px-3
               "
               onKeyDown={(e) => {
                 if (e.key === "Enter") {
@@ -204,11 +223,12 @@ function ChatbotWidget({ aiExplanation, recommendations, parsedLayout }) {
                 bg-indigo-600
                 hover:bg-indigo-700
                 text-white
-                px-4
+                px-3
                 py-2
                 rounded-lg
                 text-sm
                 disabled:opacity-60
+                sm:px-4
               "
             >
               {isLoading ? "..." : "Send"}

@@ -920,7 +920,7 @@ const styles = {
     gap: "16px",
     marginBottom: "16px",
   },
-  titleRow: { display: "flex", alignItems: "center", gap: "12px" },
+  titleRow: { display: "flex", alignItems: "center", gap: "12px", minWidth: 0 },
   icon: { fontSize: "28px", lineHeight: 1 },
   heading: {
     margin: 0,
@@ -983,7 +983,7 @@ const styles = {
   },
   canvasWrapper: {
     width: "100%",
-    height: "520px",
+    height: "clamp(320px, 58vh, 520px)",
     borderRadius: "20px",
     overflow: "hidden",
     border: "1px solid rgba(14, 165, 233, 0.2)",

@@ -11,7 +11,7 @@ import ChatbotWidget from "../components/ChatBotWidget";
 import SaveAnalysis from "../components/SaveAnalysis";
 
 const tabs = ["Layout", "3D", "Materials", "Report", "Blockchain"];
-const panelClass = "bg-slate-800/60 border border-slate-700 rounded-2xl p-6 shadow-lg";
+const panelClass = "min-w-0 rounded-2xl border border-slate-700 bg-slate-800/60 p-3 shadow-lg sm:p-6";
 
 function ResultsPage() {
   const location = useLocation();
@@ -117,21 +117,21 @@ function ResultsPage() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-gray-900 to-black text-white pt-24">
       {/* PAGE CONTAINER */}
-      <div className="max-w-7xl mx-auto px-6 py-10">
+      <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-10">
         {/* HEADER */}
         <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-10 gap-6">
           <div>
-            <h1 className="text-4xl font-bold bg-gradient-to-r from-emerald-400 to-cyan-400 bg-clip-text text-transparent">
+            <h1 className="text-3xl font-bold bg-gradient-to-r from-emerald-400 to-cyan-400 bg-clip-text text-transparent sm:text-4xl">
               Analysis Results
             </h1>
-            <p className="text-gray-400 mt-2">
+            <p className="mt-2 text-sm leading-6 text-gray-400 sm:text-base">
               Structural intelligence report generated successfully
             </p>
           </div>
 
           <button
             onClick={() => navigate("/")}
-            className="px-6 py-3 bg-emerald-400 text-black font-semibold rounded-xl hover:bg-emerald-300 transition"
+            className="w-full rounded-xl bg-emerald-400 px-5 py-3 font-semibold text-black transition hover:bg-emerald-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 sm:w-auto sm:px-6"
           >
             Analyze Another Plan
           </button>

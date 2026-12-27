@@ -6,11 +6,11 @@ function MaterialPanel({ recommendations }) {
     ) || [];
 
   return (
-    <div className="bg-[#0E1117] border border-[#1E2330] rounded-xl p-6 shadow-xl">
+    <div className="min-w-0 rounded-xl border border-[#1E2330] bg-[#0E1117] p-4 shadow-xl sm:p-6">
       {/* HEADER */}
 
-      <div className="flex items-center justify-between mb-6">
-        <h2 className="text-2xl font-bold text-white">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 sm:mb-6">
+        <h2 className="text-xl font-bold text-white sm:text-2xl">
           Material Recommendations
         </h2>
 
@@ -22,7 +22,7 @@ function MaterialPanel({ recommendations }) {
       {/* TABLE */}
 
       <div className="overflow-x-auto">
-        <table className="w-full text-sm text-left text-gray-300">
+        <table className="w-full min-w-[620px] text-left text-xs text-gray-300 sm:text-sm">
           <thead className="bg-gradient-to-r from-indigo-600 to-purple-600 text-white">
             <tr>
               <th className="px-4 py-3">S.No.</th>

@@ -18,7 +18,7 @@ function DownloadReport({ chain, ...props }) {
   };
 
   return (
-    <button onClick={download} disabled={busy} className="fixed bottom-6 left-6 z-50 rounded-full bg-indigo-600 px-5 py-3 text-sm font-semibold text-white shadow-lg hover:bg-indigo-700 disabled:opacity-60">
+    <button onClick={download} disabled={busy} className="fixed bottom-4 left-3 z-50 rounded-full bg-indigo-600 px-3 py-2.5 text-xs font-semibold text-white shadow-lg transition hover:bg-indigo-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 disabled:opacity-60 sm:bottom-6 sm:left-6 sm:px-5 sm:py-3 sm:text-sm">
       {busy ? "Preparing PDF" : "Download PDF"}
     </button>
   );

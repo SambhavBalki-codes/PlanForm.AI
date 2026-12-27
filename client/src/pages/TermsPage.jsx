@@ -8,13 +8,13 @@ const sections = [
 
 function TermsPage() {
   return (
-    <main className="min-h-screen px-6 pt-32 pb-16 text-white">
+    <main className="min-h-screen px-4 pt-28 pb-16 text-white sm:px-6 sm:pt-32">
       <div className="mx-auto max-w-3xl">
         <header className="mb-8">
           <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-cyan-300">
             PlanForm.AI <span className="text-slate-600">/</span> Terms
           </p>
-          <h1 className="mb-3 text-4xl font-semibold tracking-tight md:text-5xl">
+          <h1 className="mb-3 text-3xl font-semibold tracking-tight sm:text-4xl md:text-5xl">
             Terms of Service
           </h1>
           <p className="max-w-2xl text-base leading-7 text-slate-400">
@@ -27,7 +27,7 @@ function TermsPage() {
           {sections.map(([title, text], index) => (
             <section
               key={title}
-              className="grid gap-3 border-b border-white/10 px-6 py-5 last:border-b-0 sm:grid-cols-[3rem_1fr] sm:gap-5 sm:px-8"
+              className="grid gap-2 border-b border-white/10 px-4 py-5 last:border-b-0 sm:grid-cols-[3rem_1fr] sm:gap-5 sm:px-8"
             >
               <span
                 aria-hidden="true"

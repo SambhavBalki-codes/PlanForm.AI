@@ -74,7 +74,7 @@ function ProfilePage() {
   const card = "rounded-2xl border border-slate-700 bg-slate-900/80 shadow-lg shadow-black/10";
 
   return (
-    <div className="min-h-screen max-w-7xl mx-auto px-5 sm:px-6 pt-28 sm:pt-32 pb-16 text-white">
+    <div className="mx-auto min-h-screen min-w-0 max-w-7xl px-4 pb-16 pt-28 text-white sm:px-6 sm:pt-32">
       <header className="mb-7">
         <p className="text-xs font-semibold uppercase tracking-[0.2em] text-indigo-300">Account overview</p>
         <h1 className="mt-2 text-3xl sm:text-4xl font-semibold tracking-tight">Your workspace</h1>
@@ -135,7 +135,7 @@ function ProfilePage() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search plans"
-                className="w-full rounded-lg border border-slate-700 bg-slate-900/80 py-2.5 pl-10 pr-4 text-sm text-white placeholder:text-slate-500 outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/20"
+                className="h-11 w-full rounded-lg border border-slate-700 bg-slate-900/80 py-2.5 pl-10 pr-4 text-sm text-white placeholder:text-slate-500 outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/20"
               />
             </label>
             <Link to="/analyze" className="inline-flex items-center justify-center rounded-lg bg-gradient-to-r from-indigo-500 to-blue-500 px-4 py-2.5 text-sm font-semibold shadow-lg shadow-indigo-950/40 transition hover:from-indigo-400 hover:to-blue-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300">

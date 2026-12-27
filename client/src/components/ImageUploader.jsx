@@ -10,7 +10,7 @@ function ImageUploader({ image, setImage, setImageFile }) {
   return (
     <div className="w-full">
 
-      <div className="relative border-2 border-dashed border-white/20 rounded-2xl p-4 text-center hover:border-indigo-400 transition-all duration-300 bg-white/5">
+      <div className="relative min-w-0 rounded-2xl border-2 border-dashed border-white/20 bg-white/5 p-3 text-center transition-all duration-300 hover:border-indigo-400 sm:p-4">
 
         {!image ? (
           <div className="flex flex-col items-center justify-center gap-4">
@@ -22,7 +22,7 @@ function ImageUploader({ image, setImage, setImageFile }) {
 
             {/* Text */}
             <div>
-              <p className="text-lg font-medium text-white">
+              <p className="text-base font-medium text-white sm:text-lg">
                 Upload your floor plan
               </p>
               <p className="text-sm text-zinc-400 mt-1">
@@ -35,10 +35,7 @@ function ImageUploader({ image, setImage, setImageFile }) {
               type="file"
               accept="image/*"
               onChange={handleImageChange}
-              className="mt-2 text-sm text-zinc-300 file:mr-4 file:py-2 file:px-5 
-              file:rounded-lg file:border-0 file:font-medium
-              file:bg-gradient-to-r file:from-indigo-500 file:to-blue-500 
-              file:text-white hover:file:from-indigo-600 hover:file:to-blue-600 
+              className="mt-2 max-w-full text-left text-xs text-zinc-300 file:mr-2 file:rounded-lg file:border-0 file:bg-gradient-to-r file:from-indigo-500 file:to-blue-500 file:px-3 file:py-2 file:font-medium file:text-white hover:file:from-indigo-600 hover:file:to-blue-600 sm:text-sm sm:file:mr-4 sm:file:px-5
               cursor-pointer"
             />
 

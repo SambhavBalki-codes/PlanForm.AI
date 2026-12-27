@@ -156,20 +156,20 @@ function UploadPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#0b0f19] via-[#0f172a] to-[#020617] flex justify-center px-6 pt-24 pb-6">
+    <div className="flex min-h-screen justify-center bg-gradient-to-br from-[#0b0f19] via-[#0f172a] to-[#020617] px-4 pb-8 pt-24 sm:px-6 sm:pb-6">
       <div className="w-full max-w-6xl">
         {/* Header */}
-        <div className="text-center mb-5">
-          <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight bg-gradient-to-r from-indigo-400 to-blue-500 bg-clip-text text-transparent">
+        <div className="mx-auto mb-5 max-w-2xl text-center">
+          <h1 className="text-3xl font-semibold tracking-tight bg-gradient-to-r from-indigo-400 to-blue-500 bg-clip-text text-transparent sm:text-4xl">
             Analyze Floor Plan
           </h1>
-          <p className="mt-1 text-zinc-400">
+          <p className="mt-2 text-sm leading-6 text-zinc-400 sm:text-base">
             Upload your layout and let AI generate structural insights instantly
           </p>
         </div>
 
         {/* Card */}
-        <div className="rounded-3xl border border-white/10 bg-white/5 p-5 shadow-2xl backdrop-blur-2xl transition-all duration-300 sm:p-6">
+        <div className="rounded-2xl border border-white/10 bg-white/5 p-3 shadow-2xl backdrop-blur-2xl transition-all duration-300 sm:rounded-3xl sm:p-6">
           <div className={loading ? "grid items-start gap-6 md:grid-cols-2" : "mx-auto max-w-3xl"}>
             <div className="min-w-0">
               <div className={loading ? "pointer-events-none" : ""}><ImageUploader
@@ -183,7 +183,7 @@ function UploadPage() {
                 <button
                   onClick={handleAnalyze}
                   disabled={loading || !imageFile}
-                  className={`w-full py-3 rounded-xl text-lg font-semibold transition-all duration-300
+                  className={`w-full rounded-xl py-3 text-base font-semibold transition-all duration-300 sm:text-lg
                 ${
                   loading || !imageFile
                     ? "bg-zinc-700 text-zinc-400 cursor-not-allowed"
@@ -205,7 +205,7 @@ function UploadPage() {
                 <button
                   onClick={handleCancelAnalysis}
                   disabled={!loading}
-                  className={`w-full sm:max-w-[210px] py-3 rounded-xl text-lg font-semibold transition-all duration-300 ${
+                  className={`w-full rounded-xl py-3 text-base font-semibold transition-all duration-300 sm:max-w-[210px] sm:text-lg ${
                     loading
                       ? "border border-rose-300/70 bg-rose-500/20 text-rose-100 hover:bg-rose-500/30"
                       : "border border-zinc-700 bg-zinc-800/60 text-zinc-500 cursor-not-allowed"
@@ -223,13 +223,13 @@ function UploadPage() {
             </div>
 
             {loading && (
-              <section aria-label="Floor plan analysis progress" className="min-w-0 rounded-2xl border border-slate-700 bg-slate-950/60 p-5 sm:p-6">
+              <section aria-label="Floor plan analysis progress" className="min-w-0 rounded-2xl border border-slate-700 bg-slate-950/60 p-4 sm:p-6">
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <h2 className="text-lg font-semibold text-white">Analyzing your floor plan</h2>
-                  <p role="status" aria-live="polite" className="mt-1 text-sm text-slate-400">{statusMessage}</p><p className="mt-2 text-sm text-cyan-300">Processing usually takes 40-45 seconds. The first run may take longer while the server wakes up.</p>
+                  <p role="status" aria-live="polite" className="mt-1 text-sm text-slate-400">{statusMessage}</p><p className="mt-2 text-xs leading-5 text-cyan-300 sm:text-sm">Processing usually takes 40-45 seconds. The first run may take longer while the server wakes up.</p>
                 </div>
-                <span className="shrink-0 rounded-lg border border-indigo-400/20 bg-indigo-500/10 px-3 py-1.5 text-xs font-medium text-indigo-200">
+                <span className="shrink-0 rounded-lg border border-indigo-400/20 bg-indigo-500/10 px-2 py-1.5 text-[11px] font-medium text-indigo-200 sm:px-3 sm:text-xs">
                   Step {Math.max(activeStep + 1, 1)} of {processingSteps.length}
                 </span>
               </div>

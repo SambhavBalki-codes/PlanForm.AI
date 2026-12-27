@@ -3,7 +3,7 @@
  * Handles Freighter wallet connection for Stellar blockchain integration
  */
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
   checkFreighterInstalled,
   connectWallet,
@@ -20,6 +20,21 @@ const WalletConnect = ({ onWalletChange }) => {
   const [error, setError] = useState("");
   const [isFunding, setIsFunding] = useState(false);
 
+  const applyAccountDetails = useCallback((result) => {
+    if (result.success) {
+      setBalance(result.balance);
+      setError("");
+    } else {
+      setError(result.error);
+      setBalance("0");
+    }
+  }, []);
+
+  const loadAccountDetails = useCallback(async () => {
+    const result = await getAccountDetails(publicKey);
+    applyAccountDetails(result);
+  }, [publicKey, applyAccountDetails]);
+
   // Check if Freighter is installed on mount
   useEffect(() => {
     const checkInstallation = async () => {
@@ -31,21 +46,15 @@ const WalletConnect = ({ onWalletChange }) => {
 
   // Load account details when connected
   useEffect(() => {
-    if (publicKey) {
-      loadAccountDetails();
-    }
-  }, [publicKey]);
-
-  const loadAccountDetails = async () => {
-    const result = await getAccountDetails(publicKey);
-    if (result.success) {
-      setBalance(result.balance);
-      setError("");
-    } else {
-      setError(result.error);
-      setBalance("0");
-    }
-  };
+    if (!publicKey) return undefined;
+    let active = true;
+    getAccountDetails(publicKey).then((result) => {
+      if (active) applyAccountDetails(result);
+    });
+    return () => {
+      active = false;
+    };
+  }, [publicKey, applyAccountDetails]);
 
   const handleConnect = async () => {
     setIsLoading(true);
@@ -103,7 +112,8 @@ const WalletConnect = ({ onWalletChange }) => {
   if (!isInstalled) {
     return (
       <div className="bg-gradient-to-r from-orange-500/10 to-yellow-500/10 border border-orange-500/30 rounded-xl p-4">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
+          <div className="flex min-w-0 items-center gap-3">
           <div className="w-10 h-10 rounded-full bg-orange-500/20 flex items-center justify-center">
             <svg
               className="w-5 h-5 text-orange-400"
@@ -119,7 +129,7 @@ const WalletConnect = ({ onWalletChange }) => {
               />
             </svg>
           </div>
-          <div className="flex-1">
+          <div className="min-w-0 flex-1">
             <h4 className="text-orange-400 font-medium">
               Freighter Wallet Required
             </h4>
@@ -127,11 +137,12 @@ const WalletConnect = ({ onWalletChange }) => {
               Install Freighter to store blueprints on Stellar blockchain
             </p>
           </div>
+          </div>
           <a
             href="https://www.freighter.app/"
             target="_blank"
             rel="noopener noreferrer"
-            className="px-4 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-lg transition-colors text-sm font-medium"
+            className="inline-flex justify-center rounded-lg bg-orange-500 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-orange-600 sm:shrink-0"
           >
             Install Freighter
           </a>
@@ -144,8 +155,8 @@ const WalletConnect = ({ onWalletChange }) => {
   if (isConnected) {
     return (
       <div className="bg-gradient-to-r from-green-500/10 to-emerald-500/10 border border-green-500/30 rounded-xl p-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-center gap-3">
             <div className="w-10 h-10 rounded-full bg-green-500/20 flex items-center justify-center">
               <svg
                 className="w-5 h-5 text-green-400"
@@ -161,10 +172,10 @@ const WalletConnect = ({ onWalletChange }) => {
                 />
               </svg>
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <span className="text-green-400 font-medium">Connected</span>
-                <span className="text-gray-400 text-sm bg-gray-800 px-2 py-0.5 rounded font-mono">
+                <span className="max-w-full truncate rounded bg-gray-800 px-2 py-0.5 font-mono text-xs text-gray-400 sm:text-sm">
                   {truncateAddress(publicKey)}
                 </span>
               </div>
@@ -176,19 +187,19 @@ const WalletConnect = ({ onWalletChange }) => {
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap gap-2 sm:justify-end">
             {parseFloat(balance) < 1 && (
               <button
                 onClick={handleFundAccount}
                 disabled={isFunding}
-                className="px-3 py-1.5 bg-blue-500/20 hover:bg-blue-500/30 text-blue-400 rounded-lg transition-colors text-sm disabled:opacity-50"
+                className="flex-1 rounded-lg bg-blue-500/20 px-3 py-1.5 text-sm text-blue-400 transition-colors hover:bg-blue-500/30 disabled:opacity-50 sm:flex-none"
               >
                 {isFunding ? "Funding..." : "Fund (Testnet)"}
               </button>
             )}
             <button
               onClick={handleDisconnect}
-              className="px-3 py-1.5 bg-red-500/20 hover:bg-red-500/30 text-red-400 rounded-lg transition-colors text-sm"
+              className="flex-1 rounded-lg bg-red-500/20 px-3 py-1.5 text-sm text-red-400 transition-colors hover:bg-red-500/30 sm:flex-none"
             >
               Disconnect
             </button>
@@ -202,8 +213,8 @@ const WalletConnect = ({ onWalletChange }) => {
   // Disconnected state
   return (
     <div className="bg-gradient-to-r from-purple-500/10 to-blue-500/10 border border-purple-500/30 rounded-xl p-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-center gap-3">
           <div className="w-10 h-10 rounded-full bg-purple-500/20 flex items-center justify-center">
             <svg
               className="w-5 h-5 text-purple-400"
@@ -219,7 +230,7 @@ const WalletConnect = ({ onWalletChange }) => {
               />
             </svg>
           </div>
-          <div>
+          <div className="min-w-0">
             <h4 className="text-white font-medium">Connect Wallet</h4>
             <p className="text-gray-400 text-sm">
               Store your blueprint on Stellar blockchain
@@ -229,7 +240,7 @@ const WalletConnect = ({ onWalletChange }) => {
         <button
           onClick={handleConnect}
           disabled={isLoading}
-          className="px-4 py-2 bg-gradient-to-r from-purple-500 to-blue-500 hover:from-purple-600 hover:to-blue-600 text-white rounded-lg transition-all text-sm font-medium disabled:opacity-50 flex items-center gap-2"
+          className="inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-purple-500 to-blue-500 px-4 py-2 text-sm font-medium text-white transition-all hover:from-purple-600 hover:to-blue-600 disabled:opacity-50 sm:shrink-0"
         >
           {isLoading ? (
             <>

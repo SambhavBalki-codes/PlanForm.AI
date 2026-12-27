@@ -3,7 +3,7 @@
  * Allows users to store and view their floor plan analysis results on Stellar blockchain
  */
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import WalletConnect from "./WalletConnect";
 import TransactionStatus from "./TransactionStatus";
 import {
@@ -27,30 +27,45 @@ const BlueprintRegistry = ({
   const [totalBlueprints, setTotalBlueprints] = useState(0);
   const [showHistory, setShowHistory] = useState(false);
 
-  useEffect(() => {
-    loadBlueprintCount();
-  }, []);
-
-  useEffect(() => {
-    if (walletState.connected && walletState.publicKey) {
-      loadUserBlueprints();
-    }
-  }, [walletState]);
-
-  const loadBlueprintCount = async () => {
+  const loadBlueprintCount = useCallback(async () => {
     const result = await getBlueprintCount();
     if (result.success) {
       setTotalBlueprints(result.count);
     }
-  };
+  }, []);
 
-  const loadUserBlueprints = async () => {
+  const loadUserBlueprints = useCallback(async () => {
     if (!walletState.publicKey) return;
     const result = await getUserBlueprints(walletState.publicKey);
     if (result.success) {
       setUserBlueprints(result.blueprints);
     }
-  };
+  }, [walletState.publicKey]);
+
+  useEffect(() => {
+    let active = true;
+    getBlueprintCount().then((result) => {
+      if (active && result.success) {
+        setTotalBlueprints(result.count);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!walletState.connected || !walletState.publicKey) return undefined;
+    let active = true;
+    getUserBlueprints(walletState.publicKey).then((result) => {
+      if (active && result.success) {
+        setUserBlueprints(result.blueprints);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [walletState.connected, walletState.publicKey]);
 
   const handleWalletChange = (state) => {
     setWalletState(state);
@@ -122,8 +137,8 @@ const BlueprintRegistry = ({
   return (
     <div className="space-y-4">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-3">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-center gap-3">
           <div className="w-10 h-10 rounded-full bg-gradient-to-br from-purple-500 to-blue-500 flex items-center justify-center">
             <svg
               className="w-5 h-5 text-white"
@@ -139,7 +154,7 @@ const BlueprintRegistry = ({
               />
             </svg>
           </div>
-          <div>
+          <div className="min-w-0">
             <h3 className="text-lg font-semibold text-white">
               Blockchain Registry
             </h3>
@@ -148,8 +163,8 @@ const BlueprintRegistry = ({
             </p>
           </div>
         </div>
-        <div className="text-right">
-          <p className="text-2xl font-bold text-purple-400">
+        <div className="flex items-center gap-2 sm:block sm:text-right">
+          <p className="text-xl font-bold text-purple-400 sm:text-2xl">
             {totalBlueprints}
           </p>
           <p className="text-gray-500 text-xs">Total Blueprints</p>
@@ -163,9 +178,9 @@ const BlueprintRegistry = ({
       {analysisResults && walletState.connected && (
         <div className="bg-gray-800/50 rounded-xl p-4 border border-gray-700">
           <h4 className="text-white font-medium mb-3">Analysis to Register</h4>
-          <div className="grid grid-cols-2 gap-4 text-center">
+          <div className="grid grid-cols-2 gap-3 text-center sm:gap-4">
             <div>
-              <p className="text-2xl font-bold text-green-400">
+              <p className="break-words text-lg font-bold text-green-400 sm:text-2xl">
                 {formatCurrency(
                   analysisResults.totalCost ||
                     analysisResults.estimatedCost ||
@@ -175,7 +190,7 @@ const BlueprintRegistry = ({
               <p className="text-gray-500 text-xs">Est. Cost</p>
             </div>
             <div>
-              <p className="text-2xl font-bold text-purple-400">
+              <p className="text-lg font-bold text-purple-400 sm:text-2xl">
                 {Math.floor(
                   analysisResults.totalArea || analysisResults.area || 0,
                 )}
@@ -287,19 +302,19 @@ const BlueprintRegistry = ({
               {userBlueprints.map((bp, index) => (
                 <div
                   key={bp.id}
-                  className={`px-4 py-3 flex items-center justify-between ${
+                  className={`flex flex-col items-start gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between ${
                     index < userBlueprints.length - 1
                       ? "border-b border-gray-700"
                       : ""
                   }`}
                 >
                   <div>
-                    <p className="text-white font-medium">{bp.projectName}</p>
-                    <p className="text-gray-500 text-sm">
+                    <p className="break-words text-white font-medium">{bp.projectName}</p>
+                    <p className="break-all text-gray-500 text-xs sm:text-sm">
                       ID: #{bp.id} • {formatDate(bp.timestamp)}
                     </p>
                   </div>
-                  <p className="text-green-400 font-medium">
+                  <p className="text-sm font-medium text-green-400 sm:text-base">
                     {formatCurrency(bp.costEstimate)}
                   </p>
                 </div>

@@ -3,10 +3,10 @@ import remarkGfm from "remark-gfm";
 
 function ExplanationPanel({ aiExplanation }) {
   return (
-    <div className="bg-[#0E1117] border border-[#1E2330] rounded-xl p-6">
-      <h2 className="text-2xl font-bold mb-4">AI Explanation</h2>
+    <div className="min-w-0 rounded-xl border border-[#1E2330] bg-[#0E1117] p-4 sm:p-6">
+      <h2 className="mb-4 text-xl font-bold sm:text-2xl">AI Explanation</h2>
 
-      <div className="rounded-lg border border-cyan-500/20 bg-slate-900/40 p-4">
+      <div className="min-w-0 break-words rounded-lg border border-cyan-500/20 bg-slate-900/40 p-3 sm:p-4">
         <ReactMarkdown
           remarkPlugins={[remarkGfm]}
           components={{

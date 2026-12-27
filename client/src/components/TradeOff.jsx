@@ -100,12 +100,14 @@ function MaterialCard({ mat, idx, isHighlighted, onHover, onLeave }) {
       <div
         style={{
           display: "flex",
+          flexWrap: "wrap",
           justifyContent: "space-between",
           alignItems: "center",
+          gap: "6px",
           marginBottom: "8px",
         }}
       >
-        <div style={{ fontWeight: 600, color: "#fff", fontSize: "14px" }}>
+        <div style={{ minWidth: 0, overflowWrap: "anywhere", fontWeight: 600, color: "#fff", fontSize: "14px" }}>
           {idx + 1}. {mat.name}
         </div>
         <span
@@ -208,7 +210,7 @@ function ElementCard({
         background: "#151820",
         border: "1px solid #1E2330",
         borderRadius: "14px",
-        padding: "20px",
+        padding: "clamp(14px, 3vw, 20px)",
         transition: "border-color 0.2s",
         display: "flex",
         flexDirection: "column",
@@ -221,8 +223,10 @@ function ElementCard({
       <div
         style={{
           display: "flex",
+          flexWrap: "wrap",
           justifyContent: "space-between",
           alignItems: "center",
+          gap: "8px",
         }}
       >
         <h3
@@ -377,7 +381,7 @@ function TradeOff({ recommendations }) {
         background: "#0E1117",
         border: "1px solid #1E2330",
         borderRadius: "16px",
-        padding: "28px",
+        padding: "clamp(16px, 4vw, 28px)",
         boxShadow: "0 8px 32px rgba(0,0,0,0.4)",
       }}
     >
@@ -494,7 +498,7 @@ function TradeOff({ recommendations }) {
           </span>
         </div>
 
-        <div style={{ width: "100%", overflowX: "auto" }}>
+        <div         style={{ width: "100%", minWidth: 0, overflowX: "auto", WebkitOverflowScrolling: "touch" }}>
           <svg
             viewBox={`0 0 ${chartWidth} ${CHART_CONFIG.height}`}
             style={{
@@ -667,7 +671,7 @@ function TradeOff({ recommendations }) {
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
+          gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))",
           gap: "20px",
         }}
       >

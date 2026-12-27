@@ -24,17 +24,17 @@ function SaveAnalysis({ result, image }) {
   };
 
   return (
-    <div className="mb-8 flex flex-wrap items-center gap-3">
+    <div className="mb-6 flex flex-col items-stretch gap-3 sm:mb-8 sm:flex-row sm:items-center">
       <input
         value={name}
         onChange={(e) => setName(e.target.value)}
         placeholder="Name this plan (optional)"
-        className="rounded-lg bg-slate-800 border border-slate-600 px-4 py-2"
+        className="h-11 min-w-0 w-full rounded-lg border border-slate-600 bg-slate-800 px-4 text-sm outline-none transition placeholder:text-slate-400 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-500/20 sm:max-w-sm"
       />
       <button
         onClick={save}
         disabled={status === "saving" || status === "saved"}
-        className="rounded-lg bg-indigo-600 px-5 py-2 font-semibold disabled:opacity-60"
+        className="h-11 rounded-lg bg-indigo-600 px-5 text-sm font-semibold transition hover:bg-indigo-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-300 disabled:opacity-60 sm:w-auto"
       >
         {status === "saving" ? "Saving" : status === "saved" ? "Saved" : "Save to profile"}
       </button>

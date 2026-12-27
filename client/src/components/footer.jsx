@@ -1,13 +1,13 @@
-import { motion } from "framer-motion";
+import { motion as Motion } from "framer-motion";
 import { NavLink } from "react-router-dom";
 
 function Footer() {
   return (
-    <footer className="relative mt-32 border-t border-white/10 text-white overflow-hidden">
+    <footer className="relative mt-16 overflow-hidden border-t border-white/10 text-white sm:mt-24 lg:mt-32">
       <div className="absolute inset-0 bg-gradient-to-t from-[#020617] via-[#0f172a] to-transparent" />
 
-      <div className="relative max-w-7xl mx-auto px-6 py-16">
-        <div className="grid md:grid-cols-3 gap-12">
+      <div className="relative mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16">
+        <div className="grid gap-8 sm:grid-cols-2 md:grid-cols-3 md:gap-12">
           {/* LEFT */}
           <div>
             <h2 className="text-2xl font-semibold bg-gradient-to-r from-indigo-400 to-blue-400 bg-clip-text text-transparent">
@@ -62,18 +62,18 @@ function Footer() {
               and structural analysis into a unified intelligent pipeline.
             </p>
 
-            <motion.div
+            <Motion.div
               whileHover={{ scale: 1.05 }}
               className="mt-5 inline-block px-4 py-2 rounded-lg
               bg-gradient-to-r from-indigo-500 to-blue-500
               text-sm font-medium shadow-lg"
             >
               🚀 Hackathon Build
-            </motion.div>
+            </Motion.div>
           </div>
         </div>
 
-        <div className="mt-12 pt-6 border-t border-white/10 text-center text-zinc-500 text-sm">
+        <div className="mt-9 border-t border-white/10 pt-6 text-center text-xs leading-5 text-zinc-500 sm:mt-12 sm:text-sm">
           © {new Date().getFullYear()} PlanForm.AI • Built with AI & Innovation
         </div>
       </div>
