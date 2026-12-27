@@ -1256,7 +1256,7 @@ def process_floorplan(image_path):
         coordinate_overlay = draw_coordinate_overlay(
     image, wall_segments
 )
-        coordinate_image_path = save_coordinate_overlay(coordinate_overlay, image_path)
+        coordinate_image_path = ""
     except Exception as e:
         print("Coordinate overlay error:", e)
 

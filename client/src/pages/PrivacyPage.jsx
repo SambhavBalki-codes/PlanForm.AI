@@ -2,7 +2,7 @@ const sections = [
   ["What we collect", "Your name, email address and profile picture from Google sign-in, and the floor plan images you upload."],
   ["How we use it", "To sign you in, analyze your floor plans and show your results. We do not sell your data."],
   ["Services we use", "Render and Vercel host the app, MongoDB stores accounts and saved results, Cloudinary stores saved images, and Groq generates AI explanations and chat replies from your analysis."],
-  ["Storage and deletion", "Images and results are added to your profile only when you save them, and you can delete them there. Temporary copies of uploads may stay on our server until it restarts."],
+  ["Storage and deletion", "Images and results are added to your profile only when you save them, and you can delete them there. Temporary copies of uploads are deleted after analysis."],
   ["Blockchain", "If you choose to store a blueprint on Stellar testnet, that record is public and cannot be deleted by us."],
 ];
 
