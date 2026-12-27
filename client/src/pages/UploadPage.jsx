@@ -156,34 +156,34 @@ function UploadPage() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-[#0b0f19] via-[#0f172a] to-[#020617] flex justify-center px-6 pt-28 pb-10">
+    <div className="min-h-screen bg-gradient-to-br from-[#0b0f19] via-[#0f172a] to-[#020617] flex justify-center px-6 pt-24 pb-6">
       <div className="w-full max-w-6xl">
         {/* Header */}
-        <div className="text-center mb-10">
-          <h1 className="text-5xl font-semibold tracking-tight bg-gradient-to-r from-indigo-400 to-blue-500 bg-clip-text text-transparent">
+        <div className="text-center mb-5">
+          <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight bg-gradient-to-r from-indigo-400 to-blue-500 bg-clip-text text-transparent">
             Analyze Floor Plan
           </h1>
-          <p className="mt-3 text-zinc-400 text-lg">
+          <p className="mt-1 text-zinc-400">
             Upload your layout and let AI generate structural insights instantly
           </p>
         </div>
 
         {/* Card */}
-        <div className="rounded-3xl border border-white/10 bg-white/5 p-5 shadow-2xl backdrop-blur-2xl transition-all duration-300 sm:p-8">
-          <div className={loading ? "grid items-start gap-6 md:grid-cols-[minmax(0,1.1fr)_minmax(280px,0.9fr)]" : "mx-auto max-w-3xl"}>
+        <div className="rounded-3xl border border-white/10 bg-white/5 p-5 shadow-2xl backdrop-blur-2xl transition-all duration-300 sm:p-6">
+          <div className={loading ? "grid items-start gap-6 md:grid-cols-2" : "mx-auto max-w-3xl"}>
             <div className="min-w-0">
-              <ImageUploader
+              <div className={loading ? "pointer-events-none" : ""}><ImageUploader
                 image={image}
                 setImage={setImage}
                 setImageFile={setImageFile}
-              />
+              /></div>
 
               {/* Button */}
-              <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+              <div className="mt-4 flex flex-col gap-3 sm:flex-row">
                 <button
                   onClick={handleAnalyze}
                   disabled={loading || !imageFile}
-                  className={`w-full py-4 rounded-xl text-lg font-semibold transition-all duration-300
+                  className={`w-full py-3 rounded-xl text-lg font-semibold transition-all duration-300
                 ${
                   loading || !imageFile
                     ? "bg-zinc-700 text-zinc-400 cursor-not-allowed"
@@ -205,7 +205,7 @@ function UploadPage() {
                 <button
                   onClick={handleCancelAnalysis}
                   disabled={!loading}
-                  className={`w-full sm:max-w-[210px] py-4 rounded-xl text-lg font-semibold transition-all duration-300 ${
+                  className={`w-full sm:max-w-[210px] py-3 rounded-xl text-lg font-semibold transition-all duration-300 ${
                     loading
                       ? "border border-rose-300/70 bg-rose-500/20 text-rose-100 hover:bg-rose-500/30"
                       : "border border-zinc-700 bg-zinc-800/60 text-zinc-500 cursor-not-allowed"
@@ -227,7 +227,7 @@ function UploadPage() {
               <div className="flex items-start justify-between gap-4">
                 <div>
                   <h2 className="text-lg font-semibold text-white">Analyzing your floor plan</h2>
-                  <p role="status" aria-live="polite" className="mt-1 text-sm text-slate-400">{statusMessage}</p>
+                  <p role="status" aria-live="polite" className="mt-1 text-sm text-slate-400">{statusMessage}</p><p className="mt-2 text-sm text-cyan-300">Processing usually takes 40-45 seconds. The first run may take longer while the server wakes up.</p>
                 </div>
                 <span className="shrink-0 rounded-lg border border-indigo-400/20 bg-indigo-500/10 px-3 py-1.5 text-xs font-medium text-indigo-200">
                   Step {Math.max(activeStep + 1, 1)} of {processingSteps.length}

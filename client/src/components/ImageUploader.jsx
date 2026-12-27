@@ -10,7 +10,7 @@ function ImageUploader({ image, setImage, setImageFile }) {
   return (
     <div className="w-full">
 
-      <div className="relative border-2 border-dashed border-white/20 rounded-2xl p-8 text-center hover:border-indigo-400 transition-all duration-300 bg-white/5">
+      <div className="relative border-2 border-dashed border-white/20 rounded-2xl p-4 text-center hover:border-indigo-400 transition-all duration-300 bg-white/5">
 
         {!image ? (
           <div className="flex flex-col items-center justify-center gap-4">
@@ -48,7 +48,7 @@ function ImageUploader({ image, setImage, setImageFile }) {
             <img
               src={image}
               alt="Floor Plan Preview"
-              className="w-full rounded-xl border border-white/10 shadow-lg"
+              className="w-full max-h-[45vh] object-contain rounded-xl border border-white/10 bg-white shadow-lg"
             />
 
             {/* Hover Overlay */}
