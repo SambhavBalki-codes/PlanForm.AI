@@ -4,7 +4,6 @@
 
 **Turn a 2D floor plan image into a 3D model, material recommendations and an AI-written report.**
 
-[Live Demo](https://YOUR-APP.vercel.app)
 
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![Node.js](https://img.shields.io/badge/Node.js-Express_5-339933?logo=nodedotjs&logoColor=white)
