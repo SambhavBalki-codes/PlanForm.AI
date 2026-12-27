@@ -1,297 +1,210 @@
+<div align="center">
+
 # PlanForm.AI
 
-**PlanForm.AI** is a structural intelligence platform that transforms floor plan images into actionable engineering insights. Upload a blueprint — the system detects walls, rooms, doors, and windows; constructs a 3D model; recommends construction materials; and delivers AI-generated explanations for every decision. Results can optionally be registered on the Stellar blockchain for immutable record-keeping.
+**Turn a 2D floor plan image into a 3D model, material recommendations and an AI-written report.**
+
+[Live Demo](https://YOUR-APP.vercel.app)
+
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![Node.js](https://img.shields.io/badge/Node.js-Express_5-339933?logo=nodedotjs&logoColor=white)
+![Python](https://img.shields.io/badge/Python-FastAPI-009688?logo=fastapi&logoColor=white)
+![MongoDB](https://img.shields.io/badge/MongoDB-Mongoose-47A248?logo=mongodb&logoColor=white)
+![Stellar](https://img.shields.io/badge/Stellar-Soroban_Testnet-000000?logo=stellar&logoColor=white)
+
+<img src="docs/screenshots/home.png" alt="PlanForm.AI home page" width="750">
+
+</div>
 
 ---
 
-## Table of Contents
+## Contents
 
+- [Overview](#overview)
 - [Features](#features)
+- [Pipeline](#pipeline)
 - [Architecture](#architecture)
+- [Engineering Highlights](#engineering-highlights)
 - [Tech Stack](#tech-stack)
-- [Project Structure](#project-structure)
 - [Getting Started](#getting-started)
-  - [Prerequisites](#prerequisites)
-  - [Installation](#installation)
-  - [Running the Services](#running-the-services)
-- [Environment Variables](#environment-variables)
-- [Pipeline Overview](#pipeline-overview)
-- [Blockchain Integration](#blockchain-integration)
-- [Smart Contract Deployment](#smart-contract-deployment)
 - [API Reference](#api-reference)
+- [Limitations](#limitations)
+- [Team](#team)
 
----
+## Overview
+
+A floor plan is usually just an image, with no data a program can work with. PlanForm.AI extracts its structure, builds a 3D view, compares construction materials and explains the trade-offs in plain English.
 
 ## Features
 
-| Feature                           | Description                                                                                         |
-| --------------------------------- | --------------------------------------------------------------------------------------------------- |
-| **Floor Plan Parsing**            | OpenCV-based wall extraction, door/window detection, and coordinate overlay generation              |
-| **Graph-Based Spatial Reasoning** | Wall segments modelled as a graph; gap detection finds openings between collinear segments          |
-| **3D Model Viewer**               | Interactive Three.js scene with extruded walls, door leaves, window panels, and per-wall labels     |
-| **Material Recommendations**      | Scoring engine evaluates ~100 materials against span, load type, cost, strength, and durability     |
-| **AI Explanation & Chat**         | Groq LLM generates plain-English project summaries and answers follow-up questions in a chat widget |
-| **Blockchain Registry**           | Soroban smart contract on Stellar Testnet stores a hashed record of every analysis                  |
-| **Coordinate Overlay**            | Annotated image with wall endpoints marked, saved alongside the original for cross-referencing      |
+### Analysis
 
----
+- **Floor plan parsing:** detects walls, doors, windows and openings from an uploaded image.
+- **3D viewer:** rotate and zoom an interactive model, with each wall labelled by ID and length.
+- **Material comparison:** ranks suitable options for every element from a catalog of 47 materials.
+- **Trade-off charts:** compares cost and strength side by side.
+- **AI report and chat:** summarizes the results and answers follow-up questions about your plan.
+
+### Workspace
+
+- **Google sign-in:** keeps each user's saved plans private.
+- **Live progress:** shows each stage while a plan is processed, with the option to cancel.
+- **Saved plans:** search, rename, reopen and delete past analyses.
+- **PDF export:** downloads the plan, materials and AI insights as a report.
+- **Blockchain record:** optionally registers a hash of the materials and a cost estimate on Stellar Testnet.
+
+## Pipeline
+
+```mermaid
+flowchart LR
+    A[Floor plan image] --> B[Wall and symbol detection]
+    B --> C[Element classification]
+    C --> D[Material scoring]
+    D --> E[AI explanation]
+    E --> F[Results and 3D view]
+```
+
+**1. Image processing.** The image is converted to grayscale and thresholded. Wall thickness is estimated, then thick wall strokes are separated from thin lines such as door arcs and window markers.
+
+**2. Wall detection.** A Hough transform finds line segments on the wall layer. Only horizontal and vertical lines are kept, duplicates and double edges are merged into centerlines, and broken junctions are joined.
+
+**3. Openings.** Gaps between aligned walls are classified as doors, windows or plain openings, using nearby symbols and their position in the plan.
+
+**4. Element classification.** Outer walls are treated as load-bearing and inner walls as partitions. Slab and column elements are then added using simple assumptions.
+
+**5. Material scoring.** Each metric is normalized across the candidate materials and weighted by element type:
+
+| Element | Cost | Strength | Durability | Thermal |
+|---|:---:|:---:|:---:|:---:|
+| Load-bearing wall | 20% | 40% | 30% | 10% |
+| Partition wall | 30% | 20% | 20% | 30% |
+| Slab | 15% | 45% | 35% | 5% |
+| Column | 10% | 50% | 35% | 5% |
+
+A lower cost and lower thermal conductivity score higher.
+
+**6. AI explanation.** The ranked results are sent to Groq, which writes the report. The chat uses that report and the top options as context.
 
 ## Architecture
 
-```
-Browser (React + Vite)
-        │
-        │  REST (multipart / JSON)
-        ▼
-Node.js / Express  ──────────────────────────────┐
-  • Multer file upload                            │
-  • Structural classifier                         │  Groq API
-  • Material scoring engine          ─────────────┘  (LLM)
-        │
-        │  HTTP (multipart)
-        ▼
-Python / FastAPI  (cv-service)
-  • OpenCV wall detection
-  • Door / window symbol recognition
-  • Graph gap analysis
-  • Coordinate overlay image
-        │
-        │  (results returned to Node)
-        ▼
-Browser renders:
-  LayoutViewer · ModelViewer · MaterialPanel
-  TradeOff · ExplanationPanel · ChatbotWidget
-  BlueprintRegistry (Stellar / Freighter)
+```mermaid
+flowchart LR
+    U[React client] -->|REST and NDJSON stream| S[Express API]
+    S -->|image| C[FastAPI CV service]
+    C -->|layout JSON| S
+    S --> G[Groq LLM]
+    S --> M[(MongoDB)]
+    S --> I[Cloudinary]
+    U --> F[Freighter wallet]
+    U --> B[Soroban contract]
+    F -.signs transactions.-> B
 ```
 
----
+The computer vision work runs as a separate Python service, while the Node API handles authentication, scoring, storage and AI requests.
+
+## Engineering Highlights
+
+- **Rule-based computer vision:** an OpenCV pipeline separates thick wall strokes from thin symbol lines, detects segments and merges wall edges into centerlines.
+- **Explainable recommendations:** materials are ranked by weighted scores for cost, strength, durability and thermal performance. The LLM explains the ranking but does not decide it.
+- **Live progress:** the API streams each pipeline stage as NDJSON, and the client falls back to a standard request if streaming is unavailable.
+- **LLM error handling:** large prompts are trimmed, rate-limited calls are retried with backoff and a second model serves as fallback.
+- **Access control:** Google ID tokens are verified on the server, and saved plans are restricted to their owner.
 
 ## Tech Stack
 
-**Frontend**
-
-- React 19, Vite 8, Tailwind CSS
-- Three.js via `@react-three/fiber` + `@react-three/drei`
-- Framer Motion, React Parallax Tilt
-- Stellar SDK + Freighter API
-
-**Backend (Node.js)**
-
-- Express 5, Multer
-- Groq SDK (`llama-3.3-70b-versatile` with `llama3-8b-8192` fallback)
-- Axios
-
-**CV Service (Python)**
-
-- FastAPI + Uvicorn
-- OpenCV, NumPy, Pillow, scikit-image
-
-**Blockchain**
-
-- Stellar Testnet, Soroban smart contracts (Rust)
-- Freighter browser wallet
-
----
-
-## Project Structure
-
-```
-PlanForm.AI/
-├── client/                  # React + Vite frontend
-│   └── src/
-│       ├── components/      # LayoutViewer, ModelViewer, MaterialPanel, etc.
-│       ├── pages/           # HomePage, UploadPage, ResultsPage, AboutUs
-│       └── services/        # api.js, stellar.js
-├── server/                  # Node.js Express API
-│   ├── controllers/         # pipelineController.js
-│   ├── services/            # aiService.js, cvService.js, materialService.js
-│   ├── utils/               # scoring.js, structureClassifier.js
-│   └── config/              # multer.js, config.js
-├── cv-service/              # Python FastAPI CV service
-│   ├── app.py
-│   └── parser/
-│       ├── preprocess.py    # Full CV pipeline
-│       └── graph_utils.py   # Wall graph + opening detection
-├── smart-contract/          # Soroban / Rust smart contract
-│   └── contracts/blueprint_registry/src/lib.rs
-├── data/
-│   └── materials.json       # ~100-entry material catalog
-├── deploy-contract.sh       # Linux/macOS deployment script
-└── deploy-contract.ps1      # Windows deployment script
-```
-
----
+| Layer | Technologies |
+|---|---|
+| Frontend | React 19, Vite, Tailwind CSS, React Three Fiber, Framer Motion, jsPDF |
+| Backend | Node.js, Express 5, JWT, Mongoose, Multer |
+| Computer vision | Python, FastAPI, OpenCV, NumPy |
+| AI | Groq (`gpt-oss-120b`, with `gpt-oss-20b` as fallback) |
+| Services | Google OAuth, MongoDB, Cloudinary, Vercel, Render |
+| Blockchain | Soroban (Rust), Stellar Testnet, Freighter |
 
 ## Getting Started
 
-### Prerequisites
-
-| Tool         | Version                                       |
-| ------------ | --------------------------------------------- |
-| Node.js      | LTS (≥ 20)                                    |
-| Python       | 3.10+                                         |
-| pip          | Latest                                        |
-| Rust + Cargo | Latest stable                                 |
-| Stellar CLI  | Latest (`cargo install --locked stellar-cli`) |
-
-### Installation
-
-**1. Clone the repo**
+**Requirements:** Node.js 20.19+ or 22.12+, Python 3.10+, MongoDB, and accounts for Groq, Google OAuth and Cloudinary.
 
 ```bash
-git clone https://github.com/your-org/planform-ai.git
-cd planform-ai
+git clone https://github.com/SambhavBalki-codes/PlanForm.AI.git
+cd PlanForm.AI
+
+(cd server && npm install)
+(cd client && npm install)
+(cd cv-service && pip install -r requirements.txt)
 ```
 
-**2. Install server dependencies**
+<details>
+<summary><b>Environment variables</b></summary>
 
-```bash
-cd server && npm install
-```
-
-**3. Install client dependencies**
-
-```bash
-cd ../client && npm install
-```
-
-**4. Install Python CV service dependencies**
-
-```bash
-cd ../cv-service
-pip install -r requirements.txt
-```
-
-### Running the Services
-
-Open three terminals and run each service:
-
-```bash
-# Terminal 1 — CV service (port 8000)
-cd cv-service
-uvicorn app:app --reload --port 8000
-
-# Terminal 2 — Node API server (port 5000)
-cd server
-npm run dev
-
-# Terminal 3 — React frontend (port 5173)
-cd client
-npm run dev
-```
-
-Then open [http://localhost:5173](http://localhost:5173).
-
----
-
-## Environment Variables
-
-Create `server/.env`:
+`server/.env`
 
 ```env
-GROQ_API_KEY=your_groq_api_key_here
 PORT=5000
+CLIENT_URL=http://localhost:5173
+MONGODB_URI=
+JWT_SECRET=
+GOOGLE_CLIENT_ID=
+GROQ_API_KEY=
+CLOUDINARY_CLOUD_NAME=
+CLOUDINARY_API_KEY=
+CLOUDINARY_API_SECRET=
+CV_SERVICE_URL=http://localhost:8000
+CV_API_KEY=
 ```
 
-Create `client/.env` (populated automatically after contract deployment):
+`client/.env`
 
 ```env
-VITE_CONTRACT_ID=your_soroban_contract_id
+VITE_API_URL=http://localhost:5000
+VITE_GOOGLE_CLIENT_ID=
+VITE_CONTRACT_ID=
 VITE_STELLAR_NETWORK=testnet
 ```
 
----
+Set the same `CV_API_KEY` in the CV service's environment.
 
-## Pipeline Overview
+</details>
 
-When a floor plan is uploaded the following steps run in sequence:
-
-1. **Upload** — Multer saves the image; Node forwards it to the CV service.
-2. **CV Parsing** — OpenCV thresholds the image, estimates wall thickness, separates thick (wall) and thin (annotation) layers, runs Hough line detection, merges parallel edge pairs into centerlines, and snaps junctions.
-3. **Symbol Detection** — Door arcs are found from quarter-circle connected components; windows from hollow-box contours or parallel thin-line pairs.
-4. **Gap Classification** — Raw wall gaps are labelled `door`, `window`, or `opening` using proximity to detected symbols and outer-band heuristics.
-5. **Graph Construction** — Wall segments become graph edges carrying stable `wall_id` strings (e.g. `W-03`).
-6. **Structural Classification** — Server converts pixel span to metres and assigns element types: `partition_wall`, `load_bearing_wall`, `long_span`, `beam`, `slab`, `column`.
-7. **Material Scoring** — Each element type selects candidates from `data/materials.json` and ranks them using weighted scores across cost, strength, durability, and thermal efficiency.
-8. **AI Explanation** — Groq generates a plain-English summary covering project overview, element-wise rationale, and key trade-offs.
-9. **Response** — Everything is returned to the React client for rendering.
-
----
-
-## Blockchain Integration
-
-Registering a blueprint on Stellar:
-
-1. Connect your **Freighter** wallet (must be set to Testnet).
-2. If your balance is below 1 XLM, click **Fund (Testnet)** to use Friendbot.
-3. Click **Store Blueprint on Blockchain** — the app hashes the material recommendations (SHA-256) and calls `register_blueprint` on the Soroban contract.
-4. After confirmation you receive a **blueprint ID** and a link to the Stellar block explorer.
-
-The contract stores: project name, owner address, cost estimate, materials hash, room count, total area, and timestamp.
-
----
-
-## Smart Contract Deployment
-
-**Linux / macOS**
+Run each service in its own terminal, then open http://localhost:5173.
 
 ```bash
-chmod +x deploy-contract.sh
-./deploy-contract.sh
+cd cv-service && uvicorn app:app --reload --port 8000
+cd server && npm run dev
+cd client && npm run dev
 ```
-
-**Windows (PowerShell)**
-
-```powershell
-.\deploy-contract.ps1
-```
-
-Both scripts will:
-
-- Build the Rust contract to WASM
-- Create a `deployer` Stellar identity if one does not exist
-- Fund the account via Friendbot
-- Deploy the contract to Testnet
-- Write `VITE_CONTRACT_ID=...` to `client/.env`
-- Call `initialize` on the deployed contract
-
----
 
 ## API Reference
 
-### `POST /api/pipeline/analyze`
+All routes except Google sign-in require a bearer token.
 
-Accepts a `multipart/form-data` request with a `floorPlan` image file.
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/auth/google` | Sign in |
+| GET | `/api/auth/me` | Current user |
+| POST | `/api/pipeline/analyze` | Analyze a floor plan |
+| POST | `/api/pipeline/analyze/stream` | Analyze with live progress |
+| POST | `/api/pipeline/chat` | Ask about an analysis |
+| GET, POST | `/api/analyses` | List or save analyses |
+| GET, PATCH, DELETE | `/api/analyses/:id` | Open, rename or delete |
 
-**Response**
+## Limitations
 
-```json
-{
-  "success": true,
-  "parsedLayout": { "walls": 28, "rooms": 7, "wallSegments": [...], ... },
-  "structuralElements": [...],
-  "recommendations": [...],
-  "aiExplanation": "..."
-}
-```
+- Results are automated estimates, not engineering advice.
+- Lengths and areas assume a fixed scale of 1 pixel = 0.02 m.
+- Room counting is not implemented yet.
+- Testnet records are public and may be erased when the network resets.
 
-### `POST /api/pipeline/chat`
+## Team
 
-```json
-{
-  "message": "Why was RCC chosen for the load-bearing walls?",
-  "aiExplanation": "...",
-  "recommendations": [...],
-  "parsedLayout": { ... },
-  "chatHistory": [...]
-}
-```
 
-**Response**
+<table align="center">
+  <tr>
+    <td align="center"><a href="https://github.com/Pranav-Savant"><img src="https://github.com/Pranav-Savant.png?size=200" alt="Pranav Savant" width="120"><br><b>Pranav Savant</b></a></td>
+    <td align="center"><a href="https://github.com/SambhavBalki-codes"><img src="https://github.com/SambhavBalki-codes.png?size=200" alt="Sambhav Balki" width="120"><br><b>Sambhav Balki</b></a></td>
+    <td align="center"><a href="https://github.com/shubhAgrawal666"><img src="https://github.com/shubhAgrawal666.png?size=200" alt="Shubh Agrawal" width="120"><br><b>Shubh Agrawal</b></a></td>
+    <td align="center"><a href="https://github.com/SoumilSoni"><img src="https://github.com/SoumilSoni.png?size=200" alt="Soumil Soni" width="120"><br><b>Soumil Soni</b></a></td>
+  </tr>
+</table>
 
-```json
-{
-  "success": true,
-  "reply": "RCC was selected because..."
-}
-```
+<p align="center">CSE, NIT Raipur</p>
