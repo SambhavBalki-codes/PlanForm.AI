@@ -9,9 +9,11 @@ import TradeOff from "../components/TradeOff";
 import { BlueprintRegistry } from "../components/stellar";
 import ChatbotWidget from "../components/ChatBotWidget";
 import SaveAnalysis from "../components/SaveAnalysis";
+import { PRIORITIES, applyPriority } from "../utils/priority";
 
 const tabs = ["Layout", "3D", "Materials", "Report", "Blockchain"];
-const panelClass = "min-w-0 rounded-2xl border border-slate-700 bg-slate-800/60 p-3 shadow-lg sm:p-6";
+const panelClass =
+  "min-w-0 rounded-2xl border border-slate-700 bg-slate-800/60 p-3 shadow-lg sm:p-6";
 
 function ResultsPage() {
   const location = useLocation();
@@ -19,6 +21,7 @@ function ResultsPage() {
   const chainRef = useRef(null);
   const [activeTab, setActiveTab] = useState(tabs[0]);
   const tabRefs = useRef([]);
+  const [priority, setPriority] = useState("Balanced");
 
   const result = location.state?.result;
   const image = location.state?.image;
@@ -37,14 +40,18 @@ function ResultsPage() {
     );
   }
 
-  const { parsedLayout, recommendations, aiExplanation } = result;
-
+  const { parsedLayout, aiExplanation } = result;
+  const recommendations = applyPriority(result.recommendations, priority);
   const walls = parsedLayout?.wallSegments || [];
   const xs = walls.flatMap((w) => [w.x1, w.x2]);
   const ys = walls.flatMap((w) => [w.y1, w.y2]);
   // Assumes 1 pixel = 0.02 m and 3 m high walls
-  const floorM2 = walls.length ? (Math.max(...xs) - Math.min(...xs)) * (Math.max(...ys) - Math.min(...ys)) * 0.0004 : 0;
-  const totalCost = (recommendations || []).reduce((sum, r) => {
+  const floorM2 = walls.length
+    ? (Math.max(...xs) - Math.min(...xs)) *
+      (Math.max(...ys) - Math.min(...ys)) *
+      0.0004
+    : 0;
+  const totalCost = recommendations.reduce((sum, r) => {
     const rate = r.rankedOptions?.[0]?.cost || 0;
     if (r.element.endsWith("_wall")) return sum + r.span * 3 * rate;
     if (r.element === "slab") return sum + floorM2 * rate;
@@ -55,6 +62,7 @@ function ResultsPage() {
     totalArea: Math.round(floorM2 * 10.7639),
     materials: recommendations,
   };
+
   const panels = {
     Layout: (
       <div className={panelClass}>
@@ -69,6 +77,7 @@ function ResultsPage() {
       <div className={panelClass}>
         <ModelViewer
           wallSegments={parsedLayout.wallSegments}
+          wallBlocks={parsedLayout.wallBlocks}
           roomPolygons={parsedLayout.roomPolygons}
           doorsData={parsedLayout.doorsData}
           windowsData={parsedLayout.windowsData}
@@ -78,6 +87,28 @@ function ResultsPage() {
     ),
     Materials: (
       <div className="space-y-8">
+        <div className={`${panelClass} flex flex-wrap items-center gap-3`}>
+          <span className="text-sm text-slate-300">What matters most?</span>
+          {PRIORITIES.map((name) => (
+            <button
+              key={name}
+              type="button"
+              aria-pressed={priority === name}
+              onClick={() => setPriority(name)}
+              className={`rounded-lg border px-4 py-1.5 text-sm font-medium ${
+                priority === name
+                  ? "border-emerald-400 bg-emerald-400 text-black"
+                  : "border-slate-600 text-slate-200 hover:bg-slate-700"
+              }`}
+            >
+              {name}
+            </button>
+          ))}
+          <span className="ml-auto text-sm text-slate-300">
+            Estimated cost:{" "}
+            <b className="text-emerald-300">INR {analysisResults.totalCost.toLocaleString("en-IN")}</b>
+          </span>
+        </div>
         <div className={panelClass}>
           <MaterialPanel recommendations={recommendations} />
         </div>
@@ -93,7 +124,8 @@ function ResultsPage() {
     ),
     Blockchain: (
       <div className={panelClass}>
-        <BlueprintRegistry onRegistered={(r) => (chainRef.current = r)}
+        <BlueprintRegistry
+          onRegistered={(r) => (chainRef.current = r)}
           analysisResults={analysisResults}
           projectName={`Floor Plan - ${new Date().toLocaleDateString()}`}
         />
@@ -104,7 +136,8 @@ function ResultsPage() {
   const handleTabKeyDown = (event, index) => {
     let nextIndex;
     if (event.key === "ArrowRight") nextIndex = (index + 1) % tabs.length;
-    if (event.key === "ArrowLeft") nextIndex = (index - 1 + tabs.length) % tabs.length;
+    if (event.key === "ArrowLeft")
+      nextIndex = (index - 1 + tabs.length) % tabs.length;
     if (event.key === "Home") nextIndex = 0;
     if (event.key === "End") nextIndex = tabs.length - 1;
     if (nextIndex === undefined) return;
@@ -138,12 +171,20 @@ function ResultsPage() {
         </div>
 
         {/* CONTENT */}
-        {!location.state?.saved && <SaveAnalysis result={result} image={image} />}
-        <div role="tablist" aria-label="Analysis results" className="flex gap-1 overflow-x-auto border-b border-slate-700">
+        {!location.state?.saved && (
+          <SaveAnalysis result={result} image={image} />
+        )}
+        <div
+          role="tablist"
+          aria-label="Analysis results"
+          className="flex gap-1 overflow-x-auto border-b border-slate-700"
+        >
           {tabs.map((tab, index) => (
             <button
               key={tab}
-              ref={(element) => { tabRefs.current[index] = element; }}
+              ref={(element) => {
+                tabRefs.current[index] = element;
+              }}
               id={`results-tab-${index}`}
               type="button"
               role="tab"
@@ -177,8 +218,14 @@ function ResultsPage() {
           </div>
         ))}
 
-        <DownloadReport result={result} image={image} analysis={analysisResults} name={location.state?.name} chain={chainRef} />
-          <ChatbotWidget
+        <DownloadReport
+          result={{ ...result, recommendations }}
+          image={image}
+          analysis={analysisResults}
+          name={location.state?.name}
+          chain={chainRef}
+        />
+        <ChatbotWidget
           aiExplanation={aiExplanation}
           recommendations={recommendations}
           parsedLayout={parsedLayout}

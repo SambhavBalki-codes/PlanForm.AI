@@ -1,1093 +1,342 @@
+import { useState } from "react";
 import { Canvas } from "@react-three/fiber";
-import { OrbitControls, Text, Billboard } from "@react-three/drei";
+import { OrbitControls, Html } from "@react-three/drei";
+import * as THREE from "three";
+import Walker from "./Walker";
+import Piece from "./Furniture";
+import { CATALOG, findSpot, footprintOf } from "./furnitureData";
 
-// 2D pixel → 3D world-unit scale factor
-const SCALE = 0.02;
+const HEIGHT = 3;
+const DOOR_TOP = 2.1;
+const SILL = 0.9;
+const SCALE = 0.02; // metres per pixel
+const OUTER = "#c8826b"; // terracotta outside walls
+const INNER = "#e8d5b7"; // warm sand inside walls
+const CAP = "#4a3b36"; // dark top edge
+const TILE_COLORS = ["#d9b98f", "#b8cbb8", "#b9c6d8", "#dcc0bb", "#cfc8a8"];
 
-// ─────────────────────────────────────────────────────────────────────────────
-// HELPERS
-// ─────────────────────────────────────────────────────────────────────────────
-
-function getBounds(wallSegments, roomPolygons) {
-  const xs = [];
-  const ys = [];
-
-  wallSegments.forEach((w) => {
-    xs.push(w.x1, w.x2);
-    ys.push(w.y1, w.y2);
+// draws a 2 x 2 block of tiles; each tile is 0.6 m
+function makeTiles(color) {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 256;
+  const g = canvas.getContext("2d");
+  g.fillStyle = "#f4efe6"; // grout
+  g.fillRect(0, 0, 256, 256);
+  [0, 1, 2, 3].forEach((i) => {
+    const x = (i % 2) * 128 + 3;
+    const y = Math.floor(i / 2) * 128 + 3;
+    g.fillStyle = color;
+    g.fillRect(x, y, 122, 122);
+    g.fillStyle = i === 0 || i === 3 ? "rgba(255,255,255,0.08)" : "rgba(0,0,0,0.04)";
+    g.fillRect(x, y, 122, 122);
   });
-
-  roomPolygons.forEach((room) => {
-    room.forEach((pt) => {
-      xs.push(pt.x);
-      ys.push(pt.y);
-    });
-  });
-
-  if (xs.length === 0 || ys.length === 0) return { centerX: 0, centerY: 0 };
-
-  return {
-    centerX: (Math.min(...xs) + Math.max(...xs)) / 2,
-    centerY: (Math.min(...ys) + Math.max(...ys)) / 2,
-  };
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(1 / 1.2, 1 / 1.2);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+  return texture;
 }
 
-function inferOpeningOrientation(opening) {
-  if (
-    opening?.orientation === "horizontal" ||
-    opening?.orientation === "vertical"
-  ) {
-    return opening.orientation;
-  }
+const TILES = TILE_COLORS.map(makeTiles);
 
-  const hasCoords =
-    Number.isFinite(opening?.x1) &&
-    Number.isFinite(opening?.y1) &&
-    Number.isFinite(opening?.x2) &&
-    Number.isFinite(opening?.y2);
-
-  if (!hasCoords) return "horizontal";
-
-  const dx = Math.abs(opening.x2 - opening.x1);
-  const dy = Math.abs(opening.y2 - opening.y1);
-  return dx >= dy ? "horizontal" : "vertical";
-}
-
-function dedupeWallSegmentsForView(wallSegments) {
-  if (!Array.isArray(wallSegments) || wallSegments.length === 0) return [];
-
-  const normalized = wallSegments
-    .map((seg) => {
-      const hasCoords =
-        Number.isFinite(seg?.x1) &&
-        Number.isFinite(seg?.y1) &&
-        Number.isFinite(seg?.x2) &&
-        Number.isFinite(seg?.y2);
-
-      if (!hasCoords) return null;
-
-      let { x1, y1, x2, y2 } = seg;
-      const horizontal = Math.abs(y1 - y2) <= Math.abs(x1 - x2);
-      if (horizontal && x1 > x2) {
-        [x1, x2] = [x2, x1];
-        [y1, y2] = [y2, y1];
-      }
-      if (!horizontal && y1 > y2) {
-        [x1, x2] = [x2, x1];
-        [y1, y2] = [y2, y1];
-      }
-
-      const length = horizontal ? Math.abs(x2 - x1) : Math.abs(y2 - y1);
-      return {
-        raw: seg,
-        x1,
-        y1,
-        x2,
-        y2,
-        orientation: horizontal ? "h" : "v",
-        length,
-      };
-    })
-    .filter(Boolean)
-    .sort((a, b) => b.length - a.length);
-
-  const overlapLen = (a1, a2, b1, b2) =>
-    Math.max(0, Math.min(a2, b2) - Math.max(a1, b1));
-
-  const isLikelyDuplicate = (a, b) => {
-    if (a.orientation !== b.orientation) return false;
-    if (a.orientation === "h") {
-      const dy = Math.abs(a.y1 - b.y1);
-      const overlap = overlapLen(a.x1, a.x2, b.x1, b.x2);
-      const minLen = Math.min(a.length, b.length);
-      return dy <= 10 && minLen <= 90 && overlap >= 0.85 * minLen;
-    }
-    const dx = Math.abs(a.x1 - b.x1);
-    const overlap = overlapLen(a.y1, a.y2, b.y1, b.y2);
-    const minLen = Math.min(a.length, b.length);
-    return dx <= 10 && minLen <= 90 && overlap >= 0.85 * minLen;
-  };
-
-  const kept = [];
-  for (const cand of normalized) {
-    if (!kept.some((prev) => isLikelyDuplicate(cand, prev))) kept.push(cand);
-  }
-
-  return kept.map((k) => k.raw);
-}
-
-function synthesizeDoorFromArc(opening, wallSegments, openingCandidates = []) {
-  const hasArcData =
-    Number.isFinite(opening?.cx) &&
-    Number.isFinite(opening?.cy) &&
-    Number.isFinite(opening?.radius);
-
-  if (!hasArcData || !Array.isArray(wallSegments) || wallSegments.length === 0)
-    return null;
-
-  const cx = opening.cx;
-  const cy = opening.cy;
-  const arcBoxW =
-    Number.isFinite(opening?.x1) && Number.isFinite(opening?.x2)
-      ? Math.abs(opening.x2 - opening.x1)
-      : 0;
-  const arcBoxH =
-    Number.isFinite(opening?.y1) && Number.isFinite(opening?.y2)
-      ? Math.abs(opening.y2 - opening.y1)
-      : 0;
-  const spanPx = Math.max(opening.radius * 2.0, arcBoxW, arcBoxH, 26);
-  const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
-
-  const nearestWallAxis = (orientation, tx, ty) => {
-    let best = null;
-    for (const seg of wallSegments) {
-      const hasCoords =
-        Number.isFinite(seg?.x1) &&
-        Number.isFinite(seg?.y1) &&
-        Number.isFinite(seg?.x2) &&
-        Number.isFinite(seg?.y2);
-      if (!hasCoords) continue;
-      const isHorizontal =
-        Math.abs(seg.y1 - seg.y2) <= Math.abs(seg.x1 - seg.x2);
-      if (orientation === "horizontal" && !isHorizontal) continue;
-      if (orientation === "vertical" && isHorizontal) continue;
-      if (orientation === "horizontal") {
-        const px = clamp(
-          tx,
-          Math.min(seg.x1, seg.x2),
-          Math.max(seg.x1, seg.x2),
-        );
-        const py = (seg.y1 + seg.y2) / 2;
-        const dist = Math.hypot(tx - px, ty - py);
-        if (!best || dist < best.dist) best = { dist, x: px, y: py };
-      } else {
-        const py = clamp(
-          ty,
-          Math.min(seg.y1, seg.y2),
-          Math.max(seg.y1, seg.y2),
-        );
-        const px = (seg.x1 + seg.x2) / 2;
-        const dist = Math.hypot(tx - px, ty - py);
-        if (!best || dist < best.dist) best = { dist, x: px, y: py };
-      }
-    }
-    return best;
-  };
-
-  if (Array.isArray(openingCandidates) && openingCandidates.length > 0) {
-    let bestOpening = null;
-    let bestScore = null;
-    for (const cand of openingCandidates) {
-      const hasCandCoords =
-        Number.isFinite(cand?.x1) &&
-        Number.isFinite(cand?.y1) &&
-        Number.isFinite(cand?.x2) &&
-        Number.isFinite(cand?.y2);
-      if (!hasCandCoords) continue;
-      const cOrientation = inferOpeningOrientation(cand);
-      if (cOrientation !== "horizontal" && cOrientation !== "vertical")
-        continue;
-      const ccx = (cand.x1 + cand.x2) / 2;
-      const ccy = (cand.y1 + cand.y2) / 2;
-      const cSpan = Math.max(
-        Math.abs(cand.x2 - cand.x1),
-        Math.abs(cand.y2 - cand.y1),
-      );
-      const dist = Math.hypot(cx - ccx, cy - ccy);
-      const score = dist + Math.abs(cSpan - spanPx) * 0.45;
-      if (bestScore === null || score < bestScore) {
-        bestScore = score;
-        bestOpening = {
-          orientation: cOrientation,
-          x1: cand.x1,
-          y1: cand.y1,
-          x2: cand.x2,
-          y2: cand.y2,
-          dist,
-        };
-      }
-    }
-    const maxOpeningSnap = Math.max(64, spanPx * 1.35);
-    if (bestOpening && bestOpening.dist <= maxOpeningSnap) {
-      const ccx = (bestOpening.x1 + bestOpening.x2) / 2;
-      const ccy = (bestOpening.y1 + bestOpening.y2) / 2;
-      const cSpan = Math.max(
-        Math.abs(bestOpening.x2 - bestOpening.x1),
-        Math.abs(bestOpening.y2 - bestOpening.y1),
-      );
-      const targetSpan = Math.max(cSpan, spanPx * 0.9, 30);
-      const axis = nearestWallAxis(bestOpening.orientation, ccx, ccy);
-      const useAxis = axis && axis.dist <= Math.max(20, opening.radius * 1.2);
-      if (bestOpening.orientation === "horizontal") {
-        const ax = useAxis ? axis.x : ccx;
-        const ay = useAxis ? axis.y : ccy;
-        return {
-          type: "door",
-          orientation: "horizontal",
-          x1: Math.round(ax - targetSpan / 2),
-          y1: Math.round(ay),
-          x2: Math.round(ax + targetSpan / 2),
-          y2: Math.round(ay),
-        };
-      }
-      return {
-        type: "door",
-        orientation: "vertical",
-        x1: Math.round(useAxis ? axis.x : ccx),
-        y1: Math.round((useAxis ? axis.y : ccy) - targetSpan / 2),
-        x2: Math.round(useAxis ? axis.x : ccx),
-        y2: Math.round((useAxis ? axis.y : ccy) + targetSpan / 2),
-      };
-    }
-  }
-
-  let best = null;
-  for (const seg of wallSegments) {
-    const hasCoords =
-      Number.isFinite(seg?.x1) &&
-      Number.isFinite(seg?.y1) &&
-      Number.isFinite(seg?.x2) &&
-      Number.isFinite(seg?.y2);
-    if (!hasCoords) continue;
-    const isHorizontal = Math.abs(seg.y1 - seg.y2) <= Math.abs(seg.x1 - seg.x2);
-    if (isHorizontal) {
-      const projX = clamp(
-        cx,
-        Math.min(seg.x1, seg.x2),
-        Math.max(seg.x1, seg.x2),
-      );
-      const yLine = (seg.y1 + seg.y2) / 2;
-      const dist = Math.hypot(cx - projX, cy - yLine);
-      if (!best || dist < best.dist)
-        best = {
-          dist,
-          orientation: "horizontal",
-          x1: projX - spanPx / 2,
-          y1: yLine,
-          x2: projX + spanPx / 2,
-          y2: yLine,
-        };
-      continue;
-    }
-    const projY = clamp(cy, Math.min(seg.y1, seg.y2), Math.max(seg.y1, seg.y2));
-    const xLine = (seg.x1 + seg.x2) / 2;
-    const dist = Math.hypot(cx - xLine, cy - projY);
-    if (!best || dist < best.dist)
-      best = {
-        dist,
-        orientation: "vertical",
-        x1: xLine,
-        y1: projY - spanPx / 2,
-        x2: xLine,
-        y2: projY + spanPx / 2,
-      };
-  }
-
-  if (!best || best.dist > Math.max(26, opening.radius * 2.4)) return null;
-
-  return {
-    type: "door",
-    orientation: best.orientation,
-    x1: Math.round(best.x1),
-    y1: Math.round(best.y1),
-    x2: Math.round(best.x2),
-    y2: Math.round(best.y2),
-  };
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// WALL LABEL  — billboard card that always faces the camera
-// ─────────────────────────────────────────────────────────────────────────────
-
-function WallLabel({ wallId, wallType, spanM, x, y, z }) {
-  // Skip labels for very short walls — they'd overlap badly
-  if (parseFloat(spanM) < 0.5) return null;
-
-  const isOuter = wallType === "outer_wall";
-  const idColor = isOuter ? "#34d399" : "#94a3b8";
-  const cardBg = isOuter ? "#030f1d" : "#060c16";
-  const accentColor = isOuter ? "#34d399" : "#94a3b8";
-
+function Box({ x, z, w, d, from, to, color, opacity = 1 }) {
   return (
-    <Billboard position={[x, y, z]} follow>
-      {/* Card shadow/glow */}
-      <mesh position={[0, 0, -0.02]}>
-        <planeGeometry args={[1.35, 0.65]} />
-        <meshBasicMaterial color={accentColor} transparent opacity={0.08} />
-      </mesh>
-
-      {/* Dark card background */}
-      <mesh position={[0, 0, -0.01]}>
-        <planeGeometry args={[1.2, 0.55]} />
-        <meshBasicMaterial color={cardBg} transparent opacity={0.92} />
-      </mesh>
-
-      {/* Colored top-edge accent bar */}
-      <mesh position={[0, 0.235, 0]}>
-        <planeGeometry args={[1.2, 0.05]} />
-        <meshBasicMaterial color={accentColor} transparent opacity={0.98} />
-      </mesh>
-
-      {/* Wall ID  —  e.g. "W-03" */}
-      <Text
-        position={[0, 0.07, 0.01]}
-        fontSize={0.23}
-        color={idColor}
-        anchorX="center"
-        anchorY="middle"
-        fontWeight="bold"
-        letterSpacing={0.05}
-        outlineWidth={0.016}
-        outlineColor="#000000"
-      >
-        {wallId}
-      </Text>
-
-      {/* Span  —  e.g. "4.2m" */}
-      <Text
-        position={[0, -0.13, 0.01]}
-        fontSize={0.135}
-        color={idColor}
-        anchorX="center"
-        anchorY="middle"
-        letterSpacing={0.06}
-        outlineWidth={0.009}
-        outlineColor="#000000"
-      >
-        {`${spanM}m`}
-      </Text>
-    </Billboard>
-  );
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// WALL  — geometry + floating label
-// ─────────────────────────────────────────────────────────────────────────────
-
-function Wall({ segment, centerX, centerY, wallIndex }) {
-  const { x1, y1, x2, y2, wallType, wall_id } = segment;
-
-  const sx1 = (x1 - centerX) * SCALE;
-  const sy1 = (y1 - centerY) * SCALE;
-  const sx2 = (x2 - centerX) * SCALE;
-  const sy2 = (y2 - centerY) * SCALE;
-
-  const dx = sx2 - sx1;
-  const dz = sy2 - sy1;
-
-  const length = Math.sqrt(dx * dx + dz * dz);
-  const angle = Math.atan2(dz, dx);
-  const midX = (sx1 + sx2) / 2;
-  const midZ = (sy1 + sy2) / 2;
-
-  const isOuter = wallType === "outer_wall";
-  const wallHeight = isOuter ? 3.2 : 3.0;
-  const wallColor = isOuter ? "#374151" : "#6b7280";
-  const wallThick = isOuter ? 0.25 : 0.18;
-
-  // Resolved ID — prefer backend wall_id, fall back to local 1-based index
-  const resolvedId = wall_id ?? `W-${String(wallIndex + 1).padStart(2, "0")}`;
-
-  // Span in metres
-  const pixelLength = Math.sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2);
-  const spanM = (pixelLength * SCALE).toFixed(1);
-
-  // Label position: above the wall top, offset outward along the wall's normal
-  // so the card doesn't clip through the geometry.
-  const safeLen = length || 1;
-  const nx = dz / safeLen; // wall normal X (perpendicular in XZ plane)
-  const nz = -dx / safeLen; // wall normal Z
-  const OFFSET = 0.75; // world units outward from wall face
-
-  return (
-    <group>
-      {/* Geometry */}
-      <mesh position={[midX, wallHeight / 2, midZ]} rotation={[0, -angle, 0]}>
-        <boxGeometry args={[length, wallHeight, wallThick]} />
-        <meshStandardMaterial color={wallColor} />
-      </mesh>
-
-      {/* Billboard label */}
-      <WallLabel
-        wallId={resolvedId}
-        wallType={wallType}
-        spanM={spanM}
-        x={midX + nx * OFFSET}
-        y={wallHeight + 0.5}
-        z={midZ + nz * OFFSET}
-      />
-    </group>
-  );
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// DOOR
-// ─────────────────────────────────────────────────────────────────────────────
-
-function DoorGap3D({ opening, centerX, centerY, wallSegments = [] }) {
-  const hasGapCoords =
-    Number.isFinite(opening?.x1) &&
-    Number.isFinite(opening?.y1) &&
-    Number.isFinite(opening?.x2) &&
-    Number.isFinite(opening?.y2);
-  if (!hasGapCoords) return null;
-
-  const orientation = inferOpeningOrientation(opening);
-  const sx1 = (opening.x1 - centerX) * SCALE;
-  const sy1 = (opening.y1 - centerY) * SCALE;
-  const sx2 = (opening.x2 - centerX) * SCALE;
-  const sy2 = (opening.y2 - centerY) * SCALE;
-
-  let midX = (sx1 + sx2) / 2;
-  let midZ = (sy1 + sy2) / 2;
-  const isH = orientation === "horizontal";
-  const SNAP_RADIUS = 0.35;
-
-  if (wallSegments.length > 0) {
-    if (isH) {
-      let bestDist = SNAP_RADIUS;
-      for (const seg of wallSegments) {
-        const segIsH = Math.abs(seg.y1 - seg.y2) <= Math.abs(seg.x1 - seg.x2);
-        if (!segIsH) continue;
-        const segCZ = ((seg.y1 + seg.y2) / 2 - centerY) * SCALE;
-        const dist = Math.abs(segCZ - midZ);
-        if (dist < bestDist) {
-          bestDist = dist;
-          midZ = segCZ;
-        }
-      }
-    } else {
-      let bestDist = SNAP_RADIUS;
-      for (const seg of wallSegments) {
-        const segIsV = Math.abs(seg.x1 - seg.x2) <= Math.abs(seg.y1 - seg.y2);
-        if (!segIsV) continue;
-        const segCX = ((seg.x1 + seg.x2) / 2 - centerX) * SCALE;
-        const dist = Math.abs(segCX - midX);
-        if (dist < bestDist) {
-          bestDist = dist;
-          midX = segCX;
-        }
-      }
-    }
-  }
-
-  const rawSpan = isH ? Math.abs(sx2 - sx1) : Math.abs(sy2 - sy1);
-  const gapSpan = Math.max(rawSpan, 0.42);
-  const gapDepth = 0.26;
-  const spanW = isH ? gapSpan : gapDepth;
-  const spanD = isH ? gapDepth : gapSpan;
-
-  return (
-    <group position={[midX, 0, midZ]}>
-      <mesh position={[0, 1.1, 0]}>
-        <boxGeometry args={[spanW, 2.2, spanD]} />
-        <meshStandardMaterial color="#92400e" transparent opacity={0.45} />
-      </mesh>
-      <mesh position={[0, 2.8, 0]}>
-        <boxGeometry args={[spanW, 0.4, spanD]} />
-        <meshStandardMaterial color="#78350f" transparent opacity={0.7} />
-      </mesh>
-    </group>
-  );
-}
-
-function DoorArc3D({ opening, centerX, centerY }) {
-  const hasArcData =
-    Number.isFinite(opening?.cx) &&
-    Number.isFinite(opening?.cy) &&
-    Number.isFinite(opening?.radius);
-  if (!hasArcData) return null;
-
-  const x = (opening.cx - centerX) * SCALE;
-  const z = (opening.cy - centerY) * SCALE;
-  const radius = Math.max(opening.radius * SCALE, 0.35);
-  const qStartMap = { 0: 0, 1: Math.PI / 2, 2: Math.PI, 3: (3 * Math.PI) / 2 };
-  const yRot = qStartMap[opening.dominant_quadrant] ?? 0;
-  const leafLength = Math.max(radius * 1.05, 0.45);
-
-  return (
-    <group position={[x, 0, z]} rotation={[0, yRot, 0]}>
-      <mesh position={[leafLength / 2, 1.1, 0]}>
-        <boxGeometry args={[leafLength, 2.2, 0.08]} />
-        <meshStandardMaterial color="#92400e" transparent opacity={0.42} />
-      </mesh>
-      <mesh position={[leafLength / 2, 2.8, 0]}>
-        <boxGeometry args={[leafLength, 0.4, 0.24]} />
-        <meshStandardMaterial color="#78350f" transparent opacity={0.62} />
-      </mesh>
-      <mesh position={[0, 0.06, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[radius, 0.03, 12, 48, Math.PI / 2]} />
-        <meshStandardMaterial color="#92400e" transparent opacity={0.9} />
-      </mesh>
-      <mesh position={[radius, 0.06, 0]}>
-        <sphereGeometry args={[0.05, 12, 12]} />
-        <meshStandardMaterial color="#78350f" />
-      </mesh>
-    </group>
-  );
-}
-
-function Door3D({
-  opening,
-  centerX,
-  centerY,
-  wallSegments,
-  openingCandidates,
-}) {
-  const hasGapCoords =
-    Number.isFinite(opening?.x1) &&
-    Number.isFinite(opening?.y1) &&
-    Number.isFinite(opening?.x2) &&
-    Number.isFinite(opening?.y2);
-  const hasArcData =
-    Number.isFinite(opening?.cx) &&
-    Number.isFinite(opening?.cy) &&
-    Number.isFinite(opening?.radius);
-
-  if (hasArcData && !opening?.orientation) {
-    const snapped = synthesizeDoorFromArc(
-      opening,
-      wallSegments,
-      openingCandidates,
-    );
-    if (snapped)
-      return (
-        <DoorGap3D
-          opening={snapped}
-          centerX={centerX}
-          centerY={centerY}
-          wallSegments={wallSegments}
-        />
-      );
-    return <DoorArc3D opening={opening} centerX={centerX} centerY={centerY} />;
-  }
-  if (hasGapCoords)
-    return (
-      <DoorGap3D
-        opening={opening}
-        centerX={centerX}
-        centerY={centerY}
-        wallSegments={wallSegments}
-      />
-    );
-  if (hasArcData)
-    return <DoorArc3D opening={opening} centerX={centerX} centerY={centerY} />;
-  return null;
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// WINDOW
-// ─────────────────────────────────────────────────────────────────────────────
-
-function Window3D({ opening, centerX, centerY }) {
-  const hasGapCoords =
-    Number.isFinite(opening?.x1) &&
-    Number.isFinite(opening?.y1) &&
-    Number.isFinite(opening?.x2) &&
-    Number.isFinite(opening?.y2);
-  if (!hasGapCoords) return null;
-
-  const orientation = inferOpeningOrientation(opening);
-  const sx1 = (opening.x1 - centerX) * SCALE;
-  const sy1 = (opening.y1 - centerY) * SCALE;
-  const sx2 = (opening.x2 - centerX) * SCALE;
-  const sy2 = (opening.y2 - centerY) * SCALE;
-  const midX = (sx1 + sx2) / 2;
-  const midZ = (sy1 + sy2) / 2;
-  const isH = orientation === "horizontal";
-  const gapSpan = Math.max(
-    isH ? Math.abs(sx2 - sx1) : Math.abs(sy2 - sy1),
-    0.3,
-  );
-  const spanW = isH ? gapSpan : 0.3;
-  const spanD = isH ? 0.3 : gapSpan;
-
-  return (
-    <group position={[midX, 0, midZ]}>
-      <mesh position={[0, 0.5, 0]}>
-        <boxGeometry args={[spanW, 0.35, spanD]} />
-        <meshStandardMaterial color="#6b7280" />
-      </mesh>
-      <mesh position={[0, 1.55, 0]}>
-        <boxGeometry args={[spanW, 1.4, spanD]} />
-        <meshStandardMaterial color="#93c5fd" transparent opacity={0.55} />
-      </mesh>
-      <mesh position={[0, 2.5, 0]}>
-        <boxGeometry args={[spanW, 0.35, spanD]} />
-        <meshStandardMaterial color="#6b7280" />
-      </mesh>
-    </group>
-  );
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// ROOM FLOOR
-// ─────────────────────────────────────────────────────────────────────────────
-
-function RoomFloor({ polygon, centerX, centerY }) {
-  if (!polygon || polygon.length < 3) return null;
-  const pts = polygon.map((p) => ({
-    x: (p.x - centerX) * SCALE,
-    y: (p.y - centerY) * SCALE,
-  }));
-  const xs = pts.map((p) => p.x);
-  const ys = pts.map((p) => p.y);
-  const minX = Math.min(...xs),
-    maxX = Math.max(...xs);
-  const minZ = Math.min(...ys),
-    maxZ = Math.max(...ys);
-  return (
-    <mesh
-      rotation={[-Math.PI / 2, 0, 0]}
-      position={[(minX + maxX) / 2, 0.01, (minZ + maxZ) / 2]}
-    >
-      <planeGeometry args={[maxX - minX, maxZ - minZ]} />
-      <meshStandardMaterial color="#d1fae5" transparent opacity={0.6} />
+    <mesh position={[x, (from + to) / 2, z]} castShadow={opacity === 1} receiveShadow>
+      <boxGeometry args={[w, to - from, d]} />
+      <meshStandardMaterial color={color} transparent={opacity < 1} opacity={opacity} />
     </mesh>
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// FLOOR BASE
-// ─────────────────────────────────────────────────────────────────────────────
+function ModelViewer({ wallSegments = [], roomPolygons = [], doorsData = [], windowsData = [], wallBlocks = [], openingsData = [] }) {
+  const [labels, setLabels] = useState(true);
+  const [selected, setSelected] = useState(null);
+  const [low, setLow] = useState(false);
+  const [topView, setTopView] = useState(false);
+  const [walk, setWalk] = useState(false);
+  const [items, setItems] = useState([]);
+  const [picked, setPicked] = useState(null);
+  const [note, setNote] = useState("");
+  const [roomCards, setRoomCards] = useState(false);
+  const [closed, setClosed] = useState([]); // numbers of the closed doors
+  const k = low && !walk ? 0.35 : 1; // wall height factor
 
-function FloorBase() {
-  return (
-    <group>
-      {/* Base floor slab — polished dark concrete */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.04, 0]}>
-        <planeGeometry args={[60, 60]} />
-        <meshStandardMaterial
-          color="#060d1a"
-          roughness={0.55}
-          metalness={0.18}
-        />
-      </mesh>
+  const wallId = (i) => `W-${String(i + 1).padStart(2, "0")}`; // same numbers as the report
+  const metres = (s) => (Math.hypot(s.x2 - s.x1, s.y2 - s.y1) * SCALE).toFixed(1);
+  const area = (room) =>
+    (Math.abs(room.reduce((sum, p, i) => {
+      const q = room[(i + 1) % room.length];
+      return sum + p.x * q.y - q.x * p.y;
+    }, 0)) / 2) * SCALE * SCALE;
 
-      {/* Subtle floor reflection plane */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.03, 0]}>
-        <planeGeometry args={[60, 60]} />
-        <meshStandardMaterial
-          color="#0d1f3a"
-          transparent
-          opacity={0.35}
-          roughness={0.3}
-          metalness={0.6}
-        />
-      </mesh>
+  const xs = wallSegments.flatMap((w) => [w.x1, w.x2]);
+  const ys = wallSegments.flatMap((w) => [w.y1, w.y2]);
+  const cx = xs.length ? (Math.min(...xs) + Math.max(...xs)) / 2 : 0;
+  const cy = ys.length ? (Math.min(...ys) + Math.max(...ys)) / 2 : 0;
+  const X = (v) => (v - cx) * SCALE;
+  const Z = (v) => (v - cy) * SCALE;
 
-      {/* Fine grid — subtle teal accent lines */}
-      <gridHelper
-        args={[60, 120, "#0e3a5c", "#0e3a5c"]}
-        position={[0, -0.01, 0]}
-        material-opacity={0.18}
-        material-transparent
-      />
+  const width3d = xs.length ? (Math.max(...xs) - Math.min(...xs)) * SCALE : 10;
+  const depth3d = ys.length ? (Math.max(...ys) - Math.min(...ys)) * SCALE : 10;
+  const ground = Math.ceil(Math.max(width3d, depth3d) * 3);
 
-      {/* Coarse grid — bright glowing cyan lines */}
-      <gridHelper
-        args={[60, 24, "#0ea5e9", "#0ea5e9"]}
-        position={[0, -0.005, 0]}
-        material-opacity={0.45}
-        material-transparent
-      />
-    </group>
-  );
-}
+  // footprint of an opening, from its pixel box [x1, y1, x2, y2]
+  const footprint = ([x1, y1, x2, y2]) => ({
+    x: X((x1 + x2) / 2),
+    z: Z((y1 + y2) / 2),
+    w: (x2 - x1) * SCALE,
+    d: (y2 - y1) * SCALE,
+  });
 
-// ─────────────────────────────────────────────────────────────────────────────
-// LEGEND
-// ─────────────────────────────────────────────────────────────────────────────
+  // walls and windows are solid; doors and open passages can be walked through
+  const walls = [...wallBlocks, ...windowsData.filter((o) => o.box)].map(({ box: [x1, y1, x2, y2] }) =>
+    [X(x1), Z(y1), X(x2), Z(y2)]);
+  const rooms = roomPolygons.map((room) => room.map((p) => [X(p.x), Z(p.y)]));
+  const doors = doorsData.filter((o) => o.box);
+  const shut = doors.filter((_, i) => closed.includes(i)).map(({ box: [x1, y1, x2, y2] }) => [X(x1), Z(y1), X(x2), Z(y2)]);
+  const solids = [...walls, ...shut, ...items.map(footprintOf)];
 
-const LEGEND_ITEMS = [
-  { label: "Wall", color: "#6b7280" },
-  { label: "Door", color: "#92400e" },
-  { label: "Window", color: "#93c5fd" },
-];
+  const toggleDoor = (x, z) => {
+    let nearest = -1;
+    let best = 1.6; // reach in metres
+    doors.forEach((o, i) => {
+      const f = footprint(o.box);
+      const d = Math.hypot(x - f.x, z - f.z);
+      if (d < best) [nearest, best] = [i, d];
+    });
+    if (nearest < 0) return;
+    const f = footprint(doors[nearest].box);
+    const inDoorway = Math.abs(x - f.x) < f.w / 2 + 0.2 && Math.abs(z - f.z) < f.d / 2 + 0.2;
+    if (!closed.includes(nearest) && inDoorway) return; // do not shut the door on yourself
+    setClosed((list) => (list.includes(nearest) ? list.filter((i) => i !== nearest) : [...list, nearest]));
+  };
 
-// ─────────────────────────────────────────────────────────────────────────────
-// MAIN COMPONENT
-// ─────────────────────────────────────────────────────────────────────────────
-
-function ModelViewer({
-  wallSegments = [],
-  roomPolygons = [],
-  doorsData = [],
-  windowsData = [],
-  openingsData = [],
-}) {
-  const displayWallSegments = dedupeWallSegmentsForView(wallSegments);
-
-  const openingCandidates = [
-    ...doorsData.filter(
-      (d) =>
-        Number.isFinite(d?.x1) &&
-        Number.isFinite(d?.x2) &&
-        Number.isFinite(d?.y1) &&
-        Number.isFinite(d?.y2),
-    ),
-    ...openingsData.filter(
-      (o) =>
-        Number.isFinite(o?.x1) &&
-        Number.isFinite(o?.x2) &&
-        Number.isFinite(o?.y1) &&
-        Number.isFinite(o?.y2),
-    ),
-  ];
-
-  const { centerX, centerY } = getBounds(displayWallSegments, roomPolygons);
+  const add = (type) => {
+    const spot = findSpot(type, rooms, solids);
+    setNote(spot ? "" : `No free space left for a ${type.toLowerCase()}.`);
+    if (!spot) return;
+    const id = Math.max(0, ...items.map((it) => it.id)) + 1;
+    setItems([...items, { ...spot, id }]);
+    setPicked(id);
+  };
+  const update = (next) => setItems((list) => list.map((it) => (it.id === next.id ? next : it)));
+  const resize = (change) => {
+    const item = items.find((it) => it.id === picked);
+    if (!item) return;
+    const scale = Math.round(Math.min(1.6, Math.max(0.5, (item.scale ?? 1) + change)) * 10) / 10;
+    const next = { ...item, scale };
+    const [a, b, c, d] = footprintOf(next);
+    const clash = change > 0 && walls.some(([x1, z1, x2, z2]) => a < x2 && c > x1 && b < z2 && d > z1);
+    setNote(clash ? "Move it away from the wall to make it bigger." : "");
+    if (!clash) update(next);
+  };
+  const rotate = () => {
+    const item = items.find((it) => it.id === picked);
+    if (!item) return;
+    const next = { ...item, turn: (item.turn + 1) % 4 };
+    const [a, b, c, d] = footprintOf(next);
+    const clash = walls.some(([x1, z1, x2, z2]) => a < x2 && c > x1 && b < z2 && d > z1);
+    setNote(clash ? "Move it away from the wall to rotate it." : "");
+    if (!clash) update(next);
+  };
 
   return (
     <div>
-      {/* ── Header ── */}
-      <div style={styles.header}>
-        <div style={styles.titleRow}>
-          <span style={styles.icon}>🏗️</span>
-          <div>
-            <h2 style={styles.heading}>3D Structural Model</h2>
-            <p style={styles.subheading}>
-              Drag to orbit · Scroll to zoom · Each wall labelled with index
-              &amp; span
-            </p>
-          </div>
-        </div>
-
-        {/* Legend row */}
-        <div style={styles.legend}>
-          {LEGEND_ITEMS.map(({ label, color }) => (
-            <div key={label} style={styles.legendItem}>
-              <span
-                style={{
-                  ...styles.legendDot,
-                  background: color,
-                  boxShadow: `0 0 6px ${color}55`,
-                }}
-              />
-              <span style={styles.legendLabel}>{label}</span>
-            </div>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-slate-300">
+          {roomPolygons.length} rooms · {doorsData.length} doors · {windowsData.length} windows
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {[
+            [roomCards ? "Hide room labels" : "Show room labels", () => setRoomCards(!roomCards)],
+            [closed.length ? "Open doors" : "Close doors", () => setClosed(closed.length ? [] : doors.map((_, i) => i))],
+            [walk ? "Exit walk" : "Walk inside", () => setWalk(!walk)],
+            [labels ? "Hide numbers" : "Show numbers", () => setLabels(!labels)],
+            [low ? "Full walls" : "Low walls", () => setLow(!low)],
+            [topView ? "3D view" : "Top view", () => setTopView(!topView)],
+          ].map(([text, onClick]) => (
+            <button key={text} onClick={onClick} className="rounded-lg border border-slate-600 px-3 py-1.5 text-sm hover:bg-slate-700">
+              {text}
+            </button>
           ))}
-          <div style={styles.labelHint}>
-            <span style={styles.labelHintBadge}>W-01</span>
-            <span style={styles.legendLabel}>Wall Label Format</span>
-          </div>
         </div>
       </div>
 
-      {/* ── Warning ── */}
-      {displayWallSegments.length === 0 && (
-        <div style={styles.warning}>
-          <span>⚠️</span> No walls detected — showing empty scene.
+      {!walk && (
+        <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+          <span className="text-slate-400">Add:</span>
+          {Object.keys(CATALOG).map((type) => (
+            <button key={type} onClick={() => add(type)} className="rounded-lg bg-slate-700 px-3 py-1 hover:bg-slate-600">
+              {type}
+            </button>
+          ))}
+          {items.some((it) => it.id === picked) && (
+            <>
+              <button onClick={() => resize(-0.1)} className="rounded-lg border border-slate-500 px-3 py-1">Smaller</button>
+              <button onClick={() => resize(0.1)} className="rounded-lg border border-slate-500 px-3 py-1">Bigger</button>
+              <span className="text-slate-400">{Math.round((items.find((it) => it.id === picked).scale ?? 1) * 100)}%</span>
+              <button onClick={rotate} className="rounded-lg border border-yellow-400 px-3 py-1">Rotate</button>
+              <button onClick={() => setItems(items.filter((it) => it.id !== picked))} className="rounded-lg border border-rose-400 px-3 py-1">Remove</button>
+            </>
+          )}
+          {note && <span className="text-amber-300">{note}</span>}
         </div>
       )}
 
-      {/* ── 3D Canvas ── */}
-      <div style={styles.canvasWrapper}>
-        <Canvas camera={{ position: [0, 18, 16], fov: 50 }}>
-          <ambientLight intensity={0.7} />
-          <directionalLight
-            position={[10, 14, 8]}
-            intensity={0.95}
-            color="#ffffff"
-          />
-          <directionalLight
-            position={[-8, 7, -6]}
-            intensity={0.35}
-            color="#ffffff"
-          />
+      <div id="walk-area" style={{ position: "relative", height: "clamp(320px, 60vh, 560px)", background: "#0b1220", borderRadius: 16 }}>
+        <Canvas key={walk ? "walk" : topView ? "top" : "3d"} shadows
+          camera={walk ? { fov: 70, near: 0.05 } : { position: topView ? [0, Math.max(width3d, depth3d) * 1.6, 0.01] : [0, 16, 13], fov: 45 }}>
+          <hemisphereLight args={["#ffffff", "#64748b", 1.2]} />
+          <directionalLight position={[8, 14, 6]} intensity={1.4} castShadow />
 
-          <FloorBase />
+          {/* ground with grid: minor lines every 1 m, major lines every 5 m */}
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.2, 0]} receiveShadow>
+            <planeGeometry args={[ground * 2, ground * 2]} />
+            <meshStandardMaterial color="#111c2e" />
+          </mesh>
+          <gridHelper args={[ground * 2, ground * 2, "#24405f", "#1d3049"]} position={[0, -0.19, 0]} />
+          <gridHelper args={[ground * 2, Math.round((ground * 2) / 5), "#3b82c4", "#3b82c4"]} position={[0, -0.185, 0]} />
 
-          {roomPolygons.map((room, i) => (
-            <RoomFloor
-              key={i}
-              polygon={room}
-              centerX={centerX}
-              centerY={centerY}
-            />
+          {/* base slab under the house */}
+          <Box x={0} z={0} w={width3d + 0.8} d={depth3d + 0.8} from={-0.18} to={-0.01} color="#8d7b6c" />
+
+          {roomPolygons.map((room, i) => {
+            const shape = new THREE.Shape(room.map((p) => new THREE.Vector2(X(p.x), -Z(p.y))));
+            return (
+              <mesh key={i} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.01, 0]} receiveShadow>
+                <shapeGeometry args={[shape]} />
+                <meshStandardMaterial map={TILES[i % TILES.length]} roughness={0.6} />
+              </mesh>
+            );
+          })}
+
+          <group scale={[1, k, 1]}>
+          {wallBlocks.map((block, i) => {
+            const f = footprint(block.box);
+            return (
+              <group key={i}>
+                <Box {...f} from={0} to={HEIGHT} color={block.outer ? OUTER : INNER} />
+                <Box {...f} from={HEIGHT} to={HEIGHT + 0.08} color={CAP} />
+              </group>
+            );
+          })}
+
+          {/* floor inside doorways */}
+          {[...doorsData, ...openingsData].filter((o) => o.box).map((o, i) => (
+            <Box key={i} {...footprint(o.box)} from={-0.01} to={0.012} color="#cdbfa8" />
           ))}
 
-          {displayWallSegments.map((seg, i) => (
-            <Wall
-              key={i}
-              segment={seg}
-              centerX={centerX}
-              centerY={centerY}
-              wallIndex={i}
-            />
-          ))}
+          {windowsData.filter((o) => o.box).map((o, i) => {
+            const f = footprint(o.box);
+            const horizontal = o.orientation === "horizontal";
+            return (
+              <group key={i}>
+                <Box {...f} from={0} to={SILL} color={o.outer ? OUTER : INNER} />
+                <Box {...f} w={horizontal ? f.w : 0.05} d={horizontal ? 0.05 : f.d}
+                  from={SILL} to={DOOR_TOP} color="#60a5fa" opacity={0.45} />
+                <Box {...f} from={DOOR_TOP} to={HEIGHT} color={o.outer ? OUTER : INNER} />
+                <Box {...f} from={HEIGHT} to={HEIGHT + 0.08} color={CAP} />
+              </group>
+            );
+          })}
 
-          {doorsData.map((door, i) => (
-            <Door3D
-              key={i}
-              opening={door}
-              centerX={centerX}
-              centerY={centerY}
-              wallSegments={displayWallSegments}
-              openingCandidates={openingCandidates}
-            />
-          ))}
+          {doorsData.filter((o) => o.box).map((o, i) => {
+            const horizontal = o.orientation === "horizontal";
+            const width = o.gap * SCALE;
+            // door leaf drawn open at 90 degrees, on the same side as the arc in the plan
+            const hinge = o.hinge + o.along * 2;
+            const reach = o.face + (o.swing * o.gap) / 2;
+            return (
+              <group key={i}>
+                <Box {...footprint(o.box)} from={DOOR_TOP} to={HEIGHT} color={o.outer ? OUTER : INNER} />
+                <Box {...footprint(o.box)} from={HEIGHT} to={HEIGHT + 0.08} color={CAP} />
+                {closed.includes(i) ? (
+                  <Box {...footprint(o.box)}
+                    w={horizontal ? footprint(o.box).w : 0.08}
+                    d={horizontal ? 0.08 : footprint(o.box).d}
+                    from={0} to={DOOR_TOP} color="#7c4a2d" />
+                ) : (
+                  <Box x={X(horizontal ? hinge : reach)} z={Z(horizontal ? reach : hinge)}
+                  w={horizontal ? 0.08 : width} d={horizontal ? width : 0.08}
+                  from={0} to={DOOR_TOP} color="#7c4a2d" />
+                )}
+              </group>
+            );
+          })}
 
-          {windowsData.map((win, i) => (
-            <Window3D
-              key={i}
-              opening={win}
-              centerX={centerX}
-              centerY={centerY}
-            />
-          ))}
+          </group>
 
-          <OrbitControls makeDefault />
-        </Canvas>
-      </div>
+          {labels && !walk &&
+            wallSegments.map((s, i) => (
+              <Html key={i} center zIndexRange={[20, 0]}
+                position={[X((s.x1 + s.x2) / 2), HEIGHT * k + 0.3, Z((s.y1 + s.y2) / 2)]}>
+                <button onClick={() => setSelected(selected === i ? null : i)}
+                  className={`whitespace-nowrap rounded-full border px-1.5 text-[10px] font-semibold ${
+                    selected === i ? "border-yellow-200 bg-yellow-300 text-black" : "border-slate-500 bg-slate-900/90 text-white"
+                  }`}>
+                  {wallId(i)}
+                </button>
+              </Html>
+            ))}
 
-      {/* ── Wall Index Reference Table ── */}
-      {displayWallSegments.length > 0 && (
-        <div style={styles.indexTable}>
-          <p style={styles.indexTitle}>📋 Wall Index Reference</p>
-          <div style={styles.indexGrid}>
-            {displayWallSegments.map((seg, i) => {
-              const resolvedId =
-                seg.wall_id ?? `W-${String(i + 1).padStart(2, "0")}`;
-              const isOuter = seg.wallType === "outer_wall";
-              const spanM = (
-                Math.sqrt((seg.x2 - seg.x1) ** 2 + (seg.y2 - seg.y1) ** 2) *
-                SCALE
-              ).toFixed(1);
-              return (
-                <div key={i} style={styles.indexRow}>
-                  <span
-                    style={{
-                      ...styles.indexId,
-                      color: isOuter ? "#34d399" : "#94a3b8",
-                      borderColor: isOuter ? "#34d39930" : "#94a3b830",
-                    }}
-                  >
-                    {resolvedId}
-                  </span>
-                  <span style={styles.indexSpan}>{spanM} m</span>
+          {/* highlight for the selected wall */}
+          {wallSegments[selected] && (() => {
+            const s = wallSegments[selected];
+            const flat = s.y1 === s.y2;
+            const length = Math.abs(flat ? s.x2 - s.x1 : s.y2 - s.y1) * SCALE;
+            const thick = s.thickness * SCALE + 0.08;
+            return (
+              <Box x={X((s.x1 + s.x2) / 2)} z={Z((s.y1 + s.y2) / 2)}
+                w={flat ? length : thick} d={flat ? thick : length}
+                from={0} to={HEIGHT * k + 0.12} color="#facc15" opacity={0.6} />
+            );
+          })()}
+
+          {roomCards && !walk && roomPolygons.map((room, i) => {
+            const rx = room.map((p) => p.x);
+            const ry = room.map((p) => p.y);
+            return (
+              <Html key={i} center zIndexRange={[10, 0]} style={{ pointerEvents: "none" }}
+                position={[X((Math.min(...rx) + Math.max(...rx)) / 2), 0.2, Z((Math.min(...ry) + Math.max(...ry)) / 2)]}>
+                <div className="whitespace-nowrap rounded-md bg-white/85 px-2 py-1 text-center text-[11px] text-slate-900 shadow">
+                  <b>Room {i + 1}</b>
+                  <br />
+                  {area(room).toFixed(1)} m²
                 </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
+              </Html>
+            );
+          })}
 
-      {/* ── Stats Bar ── */}
-      <div style={styles.statsBar}>
-        <Stat
-          label="Walls"
-          value={displayWallSegments.length}
-          accent="#34d399"
-          icon="🧱"
-        />
-        <Stat
-          label="Doors"
-          value={doorsData.length}
-          accent="#f59e0b"
-          icon="🚪"
-        />
-        <Stat
-          label="Windows"
-          value={windowsData.length}
-          accent="#38bdf8"
-          icon="🪟"
-        />
+          {items.map((item) => (
+            <Piece key={item.id} item={item} walls={walls} locked={walk} selected={picked === item.id}
+              onSelect={() => setPicked(item.id)} onMove={update} />
+          ))}
+
+          {walk ? <Walker solids={solids} rooms={rooms} onUse={toggleDoor} /> : <OrbitControls makeDefault maxPolarAngle={Math.PI / 2.2} minDistance={6} maxDistance={ground} />}
+        </Canvas>
+        {walk && (
+          <p className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 whitespace-nowrap rounded-full bg-black/70 px-3 py-1 text-xs text-white">
+            Click to look around · WASD or arrows to move · E for door · Esc to release mouse
+          </p>
+        )}
+      </div>
+
+      <p className="mt-3 text-sm text-slate-300">
+        {wallSegments[selected]
+          ? `${wallId(selected)} · ${wallSegments[selected].wallType === "outer_wall" ? "Outer" : "Inner"} wall · length ${metres(wallSegments[selected])} m · thickness ${(wallSegments[selected].thickness * SCALE).toFixed(2)} m`
+          : "Click a wall number to highlight it and see its details. Drag to rotate, scroll to zoom."}
+      </p>
+      <div className="mt-2 flex max-h-28 flex-wrap gap-2 overflow-y-auto">
+        {wallSegments.map((s, i) => (
+          <button key={i} onClick={() => setSelected(selected === i ? null : i)}
+            className={`rounded-md border px-2 py-1 text-xs ${selected === i ? "border-yellow-300 bg-yellow-300 text-black" : "border-slate-600 text-slate-200"}`}>
+            {wallId(i)} · {metres(s)} m
+          </button>
+        ))}
       </div>
     </div>
   );
 }
-
-function Stat({ label, value, accent, icon }) {
-  return (
-    <div style={styles.statItem}>
-      <span style={styles.statIcon}>{icon}</span>
-      <span style={{ ...styles.statValue, color: accent }}>{value}</span>
-      <span style={styles.statLabel}>{label}</span>
-    </div>
-  );
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// STYLES  — dark theme matching ResultsPage
-// ─────────────────────────────────────────────────────────────────────────────
-
-const styles = {
-  header: {
-    display: "flex",
-    flexWrap: "wrap",
-    justifyContent: "space-between",
-    alignItems: "flex-start",
-    gap: "16px",
-    marginBottom: "16px",
-  },
-  titleRow: { display: "flex", alignItems: "center", gap: "12px", minWidth: 0 },
-  icon: { fontSize: "28px", lineHeight: 1 },
-  heading: {
-    margin: 0,
-    fontSize: "20px",
-    fontWeight: 700,
-    background: "linear-gradient(90deg, #34d399 0%, #22d3ee 50%, #818cf8 100%)",
-    WebkitBackgroundClip: "text",
-    WebkitTextFillColor: "transparent",
-    letterSpacing: "-0.01em",
-  },
-  subheading: {
-    margin: "3px 0 0",
-    fontSize: "12px",
-    color: "#64748b",
-    fontWeight: 400,
-    letterSpacing: "0.02em",
-  },
-  legend: {
-    display: "flex",
-    flexWrap: "wrap",
-    gap: "10px",
-    alignItems: "center",
-  },
-  legendItem: {
-    display: "flex",
-    alignItems: "center",
-    gap: "6px",
-    background: "rgba(255,255,255,0.04)",
-    border: "1px solid rgba(255,255,255,0.08)",
-    borderRadius: "20px",
-    padding: "4px 10px",
-  },
-  legendDot: {
-    width: "9px",
-    height: "9px",
-    borderRadius: "50%",
-    display: "inline-block",
-    flexShrink: 0,
-  },
-  legendLabel: {
-    fontSize: "12px",
-    color: "#cbd5e1",
-    fontWeight: 500,
-    letterSpacing: "0.02em",
-  },
-  labelHint: {
-    display: "flex",
-    alignItems: "center",
-    gap: "6px",
-    background: "rgba(52,211,153,0.06)",
-    border: "1px solid rgba(52,211,153,0.2)",
-    borderRadius: "20px",
-    padding: "4px 10px",
-  },
-  labelHintBadge: {
-    fontSize: "11px",
-    fontWeight: 700,
-    color: "#34d399",
-    letterSpacing: "0.08em",
-  },
-  canvasWrapper: {
-    width: "100%",
-    height: "clamp(320px, 58vh, 520px)",
-    borderRadius: "20px",
-    overflow: "hidden",
-    border: "1px solid rgba(14, 165, 233, 0.2)",
-    background:
-      "linear-gradient(160deg, #020c18 0%, #051020 40%, #070f1d 100%)",
-    boxShadow:
-      "inset 0 2px 30px rgba(0,0,0,0.7), 0 0 40px rgba(14,165,233,0.06)",
-  },
-  warning: {
-    display: "flex",
-    alignItems: "center",
-    gap: "8px",
-    color: "#fbbf24",
-    background: "rgba(251,191,36,0.1)",
-    border: "1px solid rgba(251,191,36,0.25)",
-    padding: "10px 16px",
-    borderRadius: "12px",
-    marginBottom: "14px",
-    fontWeight: 500,
-    fontSize: "14px",
-  },
-
-  // Index reference table
-  indexTable: {
-    marginTop: "16px",
-    padding: "14px 16px",
-    background: "rgba(14,165,233,0.04)",
-    border: "1px solid rgba(14,165,233,0.12)",
-    borderRadius: "16px",
-  },
-  indexTitle: {
-    margin: "0 0 12px",
-    fontSize: "11px",
-    fontWeight: 700,
-    color: "#475569",
-    textTransform: "uppercase",
-    letterSpacing: "0.08em",
-  },
-  indexGrid: { display: "flex", flexWrap: "wrap", gap: "8px" },
-  indexRow: {
-    display: "flex",
-    alignItems: "center",
-    gap: "8px",
-    background: "rgba(255,255,255,0.03)",
-    border: "1px solid rgba(255,255,255,0.06)",
-    borderRadius: "8px",
-    padding: "6px 12px",
-    minWidth: "150px",
-  },
-  indexId: {
-    fontSize: "13px",
-    fontWeight: 700,
-    letterSpacing: "0.06em",
-    border: "1px solid transparent",
-    borderRadius: "4px",
-    padding: "1px 6px",
-  },
-  indexType: {
-    fontSize: "11px",
-    textTransform: "uppercase",
-    letterSpacing: "0.04em",
-    fontWeight: 600,
-  },
-  indexSpan: {
-    fontSize: "12px",
-    color: "#94a3b8",
-    marginLeft: "auto",
-    fontVariantNumeric: "tabular-nums",
-  },
-
-  statsBar: {
-    display: "flex",
-    gap: "12px",
-    marginTop: "16px",
-    padding: "16px 20px",
-    background:
-      "linear-gradient(135deg, rgba(14,165,233,0.06) 0%, rgba(52,211,153,0.04) 100%)",
-    border: "1px solid rgba(14,165,233,0.15)",
-    borderRadius: "16px",
-    flexWrap: "wrap",
-    justifyContent: "space-around",
-    boxShadow: "0 1px 20px rgba(14,165,233,0.05)",
-  },
-  statItem: {
-    display: "flex",
-    flexDirection: "column",
-    alignItems: "center",
-    gap: "3px",
-    minWidth: "64px",
-  },
-  statIcon: { fontSize: "18px", lineHeight: 1, marginBottom: "2px" },
-  statValue: {
-    fontSize: "26px",
-    fontWeight: 800,
-    lineHeight: 1,
-    letterSpacing: "-0.02em",
-  },
-  statLabel: {
-    fontSize: "11px",
-    color: "#475569",
-    textTransform: "uppercase",
-    letterSpacing: "0.07em",
-    fontWeight: 600,
-  },
-};
 
 export default ModelViewer;
