@@ -120,6 +120,43 @@ The computer vision work runs as a separate Python service. The Node API handles
 - **Abuse protection:** each user is limited to 10 analyses and 30 chat messages per hour.
 - **Resilient AI calls:** large prompts are trimmed, rate limits are retried and a second model serves as fallback.
 
+## Screenshots
+
+<table>
+  <tr>
+    <th width="50%">Upload and Analysis<br><sub>Live progress through each stage</sub></th>
+    <th width="50%">Layout Detection<br><sub>Walls and rooms traced on the original plan</sub></th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/upload.png" alt="Upload page with analysis progress" width="100%"></td>
+    <td><img src="docs/screenshots/layout.png" alt="Detected walls and rooms" width="100%"></td>
+  </tr>
+  <tr>
+    <th>3D Model<br><sub>Room inspection and furniture placement</sub></th>
+    <th>Walk Mode<br><sub>First-person exploration of the home</sub></th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/model-3d.png" alt="3D model with furniture" width="100%"></td>
+    <td><img src="docs/screenshots/walk-mode.png" alt="View from inside the model" width="100%"></td>
+  </tr>
+  <tr>
+    <th>Material Recommendations<br><sub>Ranking by budget, balance or strength</sub></th>
+    <th>AI Report<br><sub>Plain-English explanation of the results</sub></th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/materials.png" alt="Material recommendations table" width="100%"></td>
+    <td><img src="docs/screenshots/report.png" alt="AI explanation report" width="100%"></td>
+  </tr>
+  <tr>
+    <th>AI Assistant<br><sub>Follow-up questions about the plan</sub></th>
+    <th>Saved Plans<br><sub>Search, rename and reopen analyses</sub></th>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/chatbot.png" alt="Chat assistant answering a question" width="100%"></td>
+    <td><img src="docs/screenshots/profile.png" alt="Saved plans page" width="100%"></td>
+  </tr>
+</table>
+
 ## Tech Stack
 
 | Layer | Technologies |
