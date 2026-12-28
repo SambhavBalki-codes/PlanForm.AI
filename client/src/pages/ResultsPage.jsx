@@ -60,6 +60,7 @@ function ResultsPage() {
   const analysisResults = {
     totalCost: Math.round(totalCost),
     totalArea: Math.round(floorM2 * 10.7639),
+    roomsCount: parsedLayout?.rooms ?? parsedLayout?.roomPolygons?.length ?? 0,
     materials: recommendations,
   };
 

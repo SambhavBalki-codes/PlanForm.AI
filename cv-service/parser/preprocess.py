@@ -172,6 +172,8 @@ def process_floorplan(image_path):
     outside = (regions[1:-1, 1:-1] == regions[0, 0]).astype(np.uint8)
     reach = 2 * int(1.5 * t) + 1
     zone = cv2.dilate(outside, np.ones((reach, reach), np.uint8)) > 0
+    for wall in walls:
+        wall["wallType"] = "outer_wall" if zone[(wall["y1"] + wall["y2"]) // 2, (wall["x1"] + wall["x2"]) // 2] else "inner_wall"
     blocks = [{"box": b, "outer": flag}
               for flag, part in ((True, np.where(zone, mask, 0)), (False, np.where(zone, 0, mask)))
               for b in wall_blocks(part)]

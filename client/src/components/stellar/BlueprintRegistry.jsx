@@ -87,8 +87,7 @@ const BlueprintRegistry = ({
       // Extract data from analysis results
       const costEstimate =
         analysisResults.totalCost || analysisResults.estimatedCost || 0;
-      // Room count tracking is disabled; keep a stable placeholder for contract arg.
-      const roomsCount = 0;
+      const roomsCount = analysisResults.roomsCount ?? 0;
       const totalAreaSqft =
         analysisResults.totalArea || analysisResults.area || 0;
 
