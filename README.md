@@ -2,8 +2,7 @@
 
 # PlanForm.AI
 
-**Turn a 2D floor plan image into a 3D model, material recommendations and an AI-written report.**
-
+**Turn a 2D floor plan into a walkable 3D home, with material recommendations and an AI-written report.**
 
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
 ![Node.js](https://img.shields.io/badge/Node.js-Express_5-339933?logo=nodedotjs&logoColor=white)
@@ -32,46 +31,54 @@
 
 ## Overview
 
-A floor plan is usually just an image, with no data a program can work with. PlanForm.AI extracts its structure, builds a 3D view, compares construction materials and explains the trade-offs in plain English.
+A floor plan is usually just an image, with no data a program can work with. PlanForm.AI finds its walls, rooms, doors and windows, builds a 3D model you can walk through and furnish, and compares construction materials in plain English.
 
 ## Features
 
-### Analysis
+### Floor plan analysis
 
-- **Floor plan parsing:** detects walls, doors, windows and openings from an uploaded image.
-- **3D viewer:** rotate and zoom an interactive model, with each wall labelled by ID and length.
-- **Material comparison:** ranks suitable options for every element from a catalog of 47 materials.
-- **Trade-off charts:** compares cost and strength side by side.
-- **AI report and chat:** summarizes the results and answers follow-up questions about your plan.
+- **Detection:** walls, rooms, doors, windows and open passages.
+- **Layout view:** detected walls and rooms drawn over your original plan.
+
+### 3D experience
+
+- **Model:** closed corners, tiled floors, coloured outer and inner walls, door swings and glazed windows.
+- **Inspection:** numbered walls with length and thickness, room areas, top view and low-wall view.
+- **Walk mode:** move through the house with the keyboard and open or close doors.
+- **Furniture:** add beds, sofas, tables, chairs and wardrobes, then drag, rotate, resize or remove them.
+
+### Materials and reporting
+
+- **Material priority:** rank 47 materials for Budget, Balanced or Strength.
+- **Trade-off charts:** compare cost and strength, with a live cost estimate.
+- **AI report and chat:** explains the results and answers follow-up questions.
+- **PDF export:** downloads the plan, materials and AI insights.
 
 ### Workspace
 
-- **Google sign-in:** keeps each user's saved plans private.
-- **Live progress:** shows each stage while a plan is processed, with the option to cancel.
-- **Saved plans:** search, rename, reopen and delete past analyses.
-- **PDF export:** downloads the plan, materials and AI insights as a report.
-- **Blockchain record:** optionally registers a hash of the materials and a cost estimate on Stellar Testnet.
+- **Google sign-in and saved plans:** search, rename, reopen and delete.
+- **Live progress:** shows each analysis stage, with the option to cancel.
+- **Blockchain record:** optionally registers the cost estimate, floor area, room count and a materials hash on Stellar Testnet.
 
 ## Pipeline
 
 ```mermaid
 flowchart LR
-    A[Floor plan image] --> B[Wall and symbol detection]
-    B --> C[Element classification]
+    A[Floor plan] --> B[Walls and openings]
+    B --> C[Rooms]
     C --> D[Material scoring]
-    D --> E[AI explanation]
-    E --> F[Results and 3D view]
+    D --> E[AI report]
+    E --> F[3D and results]
 ```
 
-**1. Image processing.** The image is converted to grayscale and thresholded. Wall thickness is estimated, then thick wall strokes are separated from thin lines such as door arcs and window markers.
+1. **Wall extraction.** A distance transform estimates wall thickness. Morphological operations separate thick walls from thin symbol lines and extract horizontal and vertical walls.
+2. **Openings.** The parser scans for gaps between wall ends. A quarter-circle swing marks a door, thin lines across a gap mark a window, and other valid gaps become passages.
+3. **Rooms.** Doors, windows and door-sized passages are sealed, and each enclosed region becomes a room. Wide passages stay open-plan.
+4. **Classification.** Walls facing the area outside the building are marked as outer, including on L- and U-shaped plans. The same label sets the wall colour in 3D and its material type: outer walls are treated as load-bearing and inner walls as partitions. Slab and column elements are added using simple assumptions.
+5. **Material scoring.** Metrics are normalized and weighted by element type.
+6. **AI report.** Groq explains the ranked results.
 
-**2. Wall detection.** A Hough transform finds line segments on the wall layer. Only horizontal and vertical lines are kept, duplicates and double edges are merged into centerlines, and broken junctions are joined.
-
-**3. Openings.** Gaps between aligned walls are classified as doors, windows or plain openings, using nearby symbols and their position in the plan.
-
-**4. Element classification.** Outer walls are treated as load-bearing and inner walls as partitions. Slab and column elements are then added using simple assumptions.
-
-**5. Material scoring.** Each metric is normalized across the candidate materials and weighted by element type:
+**Balanced weights**
 
 | Element | Cost | Strength | Durability | Thermal |
 |---|:---:|:---:|:---:|:---:|
@@ -80,9 +87,12 @@ flowchart LR
 | Slab | 15% | 45% | 35% | 5% |
 | Column | 10% | 50% | 35% | 5% |
 
-A lower cost and lower thermal conductivity score higher.
+**Priority weights** (applied to every element)
 
-**6. AI explanation.** The ranked results are sent to Groq, which writes the report. The chat uses that report and the top options as context.
+| Priority | Cost | Strength | Durability | Thermal |
+|---|:---:|:---:|:---:|:---:|
+| Budget | 65% | 15% | 15% | 5% |
+| Strength | 5% | 65% | 25% | 5% |
 
 ## Architecture
 
@@ -99,21 +109,22 @@ flowchart LR
     F -.signs transactions.-> B
 ```
 
-The computer vision work runs as a separate Python service, while the Node API handles authentication, scoring, storage and AI requests.
+The computer vision work runs as a separate Python service. The Node API handles authentication, scoring, storage and AI requests. The 3D model, walk mode, furniture and priority re-ranking run in the browser.
 
 ## Engineering Highlights
 
-- **Rule-based computer vision:** an OpenCV pipeline separates thick wall strokes from thin symbol lines, detects segments and merges wall edges into centerlines.
-- **Explainable recommendations:** materials are ranked by weighted scores for cost, strength, durability and thermal performance. The LLM explains the ranking but does not decide it.
-- **Live progress:** the API streams each pipeline stage as NDJSON, and the client falls back to a standard request if streaming is unavailable.
-- **LLM error handling:** large prompts are trimmed, rate-limited calls are retried with backoff and a second model serves as fallback.
-- **Access control:** Google ID tokens are verified on the server, and saved plans are restricted to their owner.
+- **Rule-based computer vision:** wall, opening and room detection with OpenCV and no trained model.
+- **Custom collision handling:** walls, closed doors and furniture block movement, and you slide along surfaces instead of passing through them.
+- **Instant re-ranking:** changing the material priority updates rankings and cost without another server request.
+- **Explainable recommendations:** weighted scores rank the materials. The LLM explains results but does not choose them.
+- **Abuse protection:** each user is limited to 10 analyses and 30 chat messages per hour.
+- **Resilient AI calls:** large prompts are trimmed, rate limits are retried and a second model serves as fallback.
 
 ## Tech Stack
 
 | Layer | Technologies |
 |---|---|
-| Frontend | React 19, Vite, Tailwind CSS, React Three Fiber, Framer Motion, jsPDF |
+| Frontend | React 19, Vite, Tailwind CSS, Three.js, React Three Fiber, Drei, jsPDF |
 | Backend | Node.js, Express 5, JWT, Mongoose, Multer |
 | Computer vision | Python, FastAPI, OpenCV, NumPy |
 | AI | Groq (`gpt-oss-120b`, with `gpt-oss-20b` as fallback) |
@@ -173,6 +184,15 @@ cd server && npm run dev
 cd client && npm run dev
 ```
 
+### Walk mode controls
+
+| Key | Action |
+|---|---|
+| Click | Look around |
+| W A S D or arrow keys | Move |
+| E | Open or close the nearest door |
+| Esc | Release the mouse |
+
 ## API Reference
 
 All routes except Google sign-in require a bearer token.
@@ -189,13 +209,15 @@ All routes except Google sign-in require a bearer token.
 
 ## Limitations
 
-- Results are automated estimates, not engineering advice.
+- Works best on clean plans with dark solid walls, a light background and only horizontal or vertical walls.
 - Lengths and areas assume a fixed scale of 1 pixel = 0.02 m.
-- Room counting is not implemented yet.
+- Walk mode needs a keyboard and mouse.
+- Furniture placement is not saved.
+- The AI report is written for the Balanced ranking.
+- Results are automated estimates, not engineering advice.
 - Testnet records are public and may be erased when the network resets.
 
 ## Team
-
 
 <table align="center">
   <tr>
