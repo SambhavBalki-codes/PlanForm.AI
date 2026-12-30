@@ -42,11 +42,16 @@ function LoginPage() {
             <p className="mt-1 text-sm text-zinc-400">Use your Google account to securely access your workspace.</p>
             <div className="mt-5">
               <GoogleLogin
-                onSuccess={({ credential }) =>
-                  login(credential).catch(() =>
-                    setError("Sign-in failed. Please try again."),
-                  )
-                }
+                onSuccess={({ credential }) => {
+                  setError("");
+                  login(credential).catch((err) =>
+                    setError(
+                      err.response
+                        ? "Sign-in failed. Please try again."
+                        : "Server is waking up. Please try again in a minute.",
+                    ),
+                  );
+                }}
                 onError={() => setError("Google sign-in failed.")}
               />
             </div>
